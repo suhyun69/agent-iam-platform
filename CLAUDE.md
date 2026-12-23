@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-**구현 전 단계다.** 문서와 TLA+ 명세만 있고 코드, Gradle 빌드, Compose 파일은 아직 없다. `docs/requirements.md`와 `docs/architecture.md`는 사용자가 확정했다(1단계). `spec/`의 모든 모델은 기대와 일치하며, 사용자가 확인하면 3단계 계획으로 간다. `docs/plan.md`는 빈 양식이다. Gradle과 Compose 명령, 아래 구조는 설계서가 정한 목표이며, 해당 파일이 생기면 이 절과 명령을 실제에 맞게 갱신한다.
+**구현 전 단계다.** 문서와 TLA+ 명세만 있고 코드, Gradle 빌드, Compose 파일은 아직 없다. `docs/requirements.md`와 `docs/architecture.md`는 사용자가 확정했다(1단계). `spec/`의 명세(2단계)와 `docs/plan.md`의 계획(3단계)도 확정했다. 다음은 4단계 구현이며 `docs/plan.md`의 0-1부터 시작한다. Gradle과 Compose 명령, 아래 구조는 설계서가 정한 목표이며, 해당 파일이 생기면 이 절과 명령을 실제에 맞게 갱신한다.
 
 원문은 설계서 [docs/agent-iam-architecture-v0.1.md](docs/agent-iam-architecture-v0.1.md)다. DB 테이블(§5), 토큰 claim(§7), HTTP 경로(§8), MCP tool(§9), 인가 절차(§10), 필수 테스트 케이스(§13)는 관련 작업 전에 해당 절을 읽는다. 아래에서 §는 모두 설계서의 절이다.
 
