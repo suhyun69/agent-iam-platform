@@ -7,6 +7,8 @@ spring:
   cloud.gateway.server.webflux:
     # 밖에서 온 전달 헤더는 ForwardedHeaderRemover가 먼저 지운다. 둘은 함께 있어야 한다.
     trusted-proxies: ".*"
+    # 기본값은 30초다. 뒷단이 죽으면 그동안 요청이 쌓인다. 응답을 기다리는 시간은 제한하지 않는다.
+    httpclient.connect-timeout: 1000  # ms
 
 # 외부에 노출되는 포트이므로 health만 연다.
 management:

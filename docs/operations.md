@@ -105,6 +105,6 @@ java -Dloader.main=io.agentiam.auth.account.AccountCommand -cp /app/app.jar org.
 | auth-server | 모든 도구와 회원 API가 거절된다. 철회도 할 수 없다 | 다시 켠다. 로그인은 풀리고 위임은 남는다 |
 | PostgreSQL | 모든 요청이 실패한다 | 다시 켠다. DB가 healthy가 된 뒤에도 앱이 다시 붙는 데 10초쯤 걸릴 수 있다 |
 | member-api | 프로필 도구가 실패한다 | 다시 켠다. client는 같은 `idempotency_key`로 다시 부른다 |
-| mcp-server | 도구를 부를 수 없다. gateway에 연결 제한 시간이 없어 응답이 30초쯤 걸릴 수 있다 | 다시 켠다 |
+| mcp-server | 도구를 부를 수 없다. gateway는 1초 안에 연결하지 못하면 500을 준다 | 다시 켠다 |
 
 상태는 앱마다 `/actuator/health`, 지표는 gateway를 뺀 앱의 `/actuator/metrics`에 있다.
