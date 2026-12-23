@@ -211,7 +211,7 @@
 
 ### 3-1 통합
 
-- 구현할 액션: 없음
+- 구현할 액션: R13 Login, Manage (Q20으로 나중에 더했다. `auth:account`, `auth:oauth`, `auth:delegation`을 고친다)
 - 지킬 규칙: 모든 규칙을 앱 4개를 합친 상태에서 확인한다
 - 고칠 파일: `README.md`, `CLAUDE.md`, `docs/spec-mapping.md`, `docs/threat-model.md`, `docs/operations.md`, `spec-conformance/src/**`, `e2e/src/**`
 - 먼저 끝나야 할 작업: 2-1, 2-2, 2-3, 2-4
@@ -284,6 +284,8 @@
 | R13 | Consent | 1-1 |
 | R13 | ConsentCheck | 구현 없음 (잘못된 설계) |
 | R13 | ConsentSave | 구현 없음 (잘못된 설계) |
+| R13 | Login | 3-1 |
+| R13 | Manage | 3-1 |
 | R13 | Decide | 1-2 |
 | R14 | CrashAndRetry | 구현 없음 (환경) |
 | R14 | Replay | 1-3 |
@@ -330,4 +332,4 @@
 | R21 | Respond | 1-3 |
 | R21 | AuditLater | 구현 없음 (잘못된 설계) |
 
-모두 99개이며 작업에 배정한 것이 53개, 구현 없음이 46개다. 두 작업에 배정된 액션은 없다.
+모두 101개이며 작업에 배정한 것이 55개, 구현 없음이 46개다. 두 작업에 배정된 액션은 없다.
