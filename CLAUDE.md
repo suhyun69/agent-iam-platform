@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-**4단계(구현) 중이다.** 1~3단계의 문서와 명세는 사용자가 확정했다. `docs/plan.md`의 0단계(0-1 호환성, 0-2 모듈 뼈대, 0-3 공통 계약)를 구현했다. 사용자가 공통 계약을 확인하면 1단계를 병렬로 시작한다. 공통 계약과 DB 테이블, 테스트 도구는 있지만 앱의 기능은 아직 없다.
+**4단계(구현) 중이다.** 1~3단계의 문서와 명세는 사용자가 확정했다. `docs/plan.md`의 0단계(0-1 호환성, 0-2 모듈 뼈대, 0-3 공통 계약)를 구현했다. 공통 계약은 사용자가 2026-12-23에 확정했다. 다음은 병렬로 진행하는 1단계(1-1~1-4)다. 공통 계약과 DB 테이블, 테스트 도구는 있지만 앱의 기능은 아직 없다.
 
 공통 계약은 `contracts/`(HTTP, MCP 도구), `libs/security-contract`의 `TokenKind`(토큰 종류와 claim), `apps/auth-server`의 `io.agentiam.auth.contract`(Auth 안의 작업끼리 부르는 인터페이스), 각 앱의 `db/migration`이다. 테스트에는 `libs/test-support`의 `TestDatabase`, `TestTokens`, `StubServer`, `DbFaults`, `Race`, `MutableClock`을 쓴다.
 

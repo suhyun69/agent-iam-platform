@@ -72,6 +72,12 @@
   - `TokenGrantExtension`: 2-2가 토큰 endpoint에 교환 방식을 끼워 넣는 자리
   - `AuthAudit`: 인증 감사 한 건을 부른 쪽의 트랜잭션에 저장한다
 - 완료 조건: 두 schema의 migration이 빈 DB에 적용되고, 유일 제약을 어기는 INSERT가 실패한다. 가리기 테스트가 통과한다. **사용자가 계약을 확인했다**
+- 확정: 사용자가 2026-12-23에 계약과 아래 값을 확정했다. 바꾸려면 먼저 묻는다
+  - 웹 토큰, authorization code, 서비스 토큰의 수명은 5분이다
+  - Member의 인가 확인은 연결 1초, 응답 2초, MCP 서버의 내부 호출은 연결 1초, 응답 10초까지 기다린다
+  - gateway의 한도는 분당 300회로 시작하고 운영 값은 P5에서 정한다
+  - `agents`, `delegation_constraints`, OAuth 동의 테이블은 만들지 않는다
+  - 연결 관리 API는 로그인 session과 CSRF 토큰으로만 부른다
 
 ### 1-1 위임 상태
 
