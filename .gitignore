@@ -1,2 +1,16 @@
 # TLC 실행 파일. spec/tlc.sh가 버전과 해시를 확인해 받는다.
 spec/.tools/
+
+# Gradle과 IDE
+.gradle/
+.kotlin/
+build/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# 비밀
+.env
+*.pem
+*.jwk

@@ -40,10 +40,12 @@
 - 구현할 액션: 없음
 - 지킬 규칙: 없음
 - 고칠 파일
-  - `settings.gradle.kts`, `build.gradle.kts`, `gradle/**`, `gradlew`, `gradlew.bat`, `build-logic/**`, `.gitignore`, `.github/workflows/ci.yml`
-  - `apps/*/build.gradle.kts`, 앱마다 시작 클래스와 `application.yml`, `apps/*/Dockerfile`
+  - `settings.gradle.kts`, `build.gradle.kts`, `gradle/**`, `gradlew`, `gradlew.bat`, `gradle.properties`, `settings-gradle.lockfile`, `build-logic/**`, `.gitignore`, `.dockerignore`, `.github/workflows/ci.yml`
+  - `apps/*/build.gradle.kts`, 앱마다 시작 클래스와 기동 테스트, `application.yml`, `application-local.yml`, `apps/*/Dockerfile`
+  - gateway의 `ForwardedHeaderRemover`: 밖에서 온 전달 헤더를 지운다. `trusted-proxies` 설정과 짝이다
+  - 모든 모듈의 `gradle.lockfile`
   - `libs/*/build.gradle.kts`, `spec-conformance/build.gradle.kts`, `e2e/build.gradle.kts`
-  - `infra/compose.yaml`, `infra/postgres/**` (schema와 role 생성)
+  - `infra/compose.yaml`, `infra/postgres/**` (schema와 role 생성), `infra/check.sh`
 - 먼저 끝나야 할 작업: 0-1
 - 정할 것: 뒤 단계가 빌드 설정을 고치지 않도록 각 앱의 의존성과 설정 키를 모두 넣는다. 버전은 BOM과 lockfile로 고정한다
 - 완료 조건: `./gradlew clean check`가 통과하고, Compose로 앱 4개와 PostgreSQL이 떠서 health가 UP이다. `iam` role로 `member` schema를 읽을 수 없고 그 반대도 같다. CI는 빌드, 테스트, 전체 TLC, 의존성 검사, 이미지 빌드를 돌린다

@@ -1,0 +1,9 @@
+# 로컬 개발용. 여기 있는 비밀번호와 secret은 공개된 값이므로 다른 환경에서 쓰지 않는다.
+PUBLIC_URL: http://localhost:8080
+DB_URL: jdbc:postgresql://localhost:5432/agentiam
+DB_PASSWORD: local-only-iam
+SESSION_COOKIE_SECURE: false
+WEB_REDIRECT_URIS: http://localhost:8766/callback
+SVC_MCP_SECRET: local-only-svc-mcp
+SVC_MEMBER_SECRET: local-only-svc-member
+agent-iam.signing-key.generate: true

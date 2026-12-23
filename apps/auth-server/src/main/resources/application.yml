@@ -1,0 +1,47 @@
+server:
+  port: 8081
+  forward-headers-strategy: framework
+  servlet.session.cookie:
+    http-only: true
+    same-site: lax
+    secure: ${SESSION_COOKIE_SECURE:true}
+
+spring:
+  application.name: auth-server
+  datasource:
+    url: ${DB_URL}
+    username: iam
+    password: ${DB_PASSWORD}
+  flyway.default-schema: iam
+
+management:
+  endpoints.web.exposure.include: health,info,metrics
+  endpoint.health.probes.enabled: true
+
+agent-iam:
+  issuer: ${PUBLIC_URL}
+  mcp-resource: ${PUBLIC_URL}/mcp
+  member-resource: urn:service:member-api
+  clock-skew: 5s
+  ttl:
+    mcp-token: 5m        # Q14
+    internal-token: 60s  # Q14
+    delegation: 30d      # Q14
+    web-token: 5m        # 임시. 요구사항에 정해지지 않았다
+    authorization-code: 5m
+  signing-key:
+    file: ${SIGNING_KEY_FILE:}
+    # 파일이 없을 때 새로 만든다. 로컬에서만 켠다.
+    generate: false
+  # secret과 jwk-set-file 중 하나를 쓴다. 운영은 private_key_jwt다(A4).
+  clients:
+    claude-code:
+      redirect-uris: ${CLAUDE_CODE_REDIRECT_URIS:http://localhost:8765/callback}
+    web:
+      redirect-uris: ${WEB_REDIRECT_URIS:}
+    svc-mcp:
+      secret: ${SVC_MCP_SECRET:}
+      jwk-set-file: ${SVC_MCP_JWK_SET_FILE:}
+    svc-member:
+      secret: ${SVC_MEMBER_SECRET:}
+      jwk-set-file: ${SVC_MEMBER_JWK_SET_FILE:}

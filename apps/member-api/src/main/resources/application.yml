@@ -1,0 +1,29 @@
+server:
+  port: 8082
+
+spring:
+  application.name: member-api
+  datasource:
+    url: ${DB_URL}
+    username: member
+    password: ${DB_PASSWORD}
+  flyway.default-schema: member
+
+management:
+  endpoints.web.exposure.include: health,info,metrics
+  endpoint.health.probes.enabled: true
+
+agent-iam:
+  issuer: ${PUBLIC_URL}
+  member-resource: urn:service:member-api
+  jwk-set-uri: ${AUTH_URL}/oauth2/jwks
+  clock-skew: 5s
+  policy:
+    url: ${AUTH_URL}
+    connect-timeout: 1s
+    read-timeout: 2s
+    max-age-at-commit: 5s  # Q1
+  service-client:
+    id: svc-member
+    secret: ${SVC_MEMBER_SECRET:}
+    private-key-file: ${SVC_MEMBER_PRIVATE_KEY_FILE:}

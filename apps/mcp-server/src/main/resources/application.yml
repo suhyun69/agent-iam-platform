@@ -1,0 +1,29 @@
+server:
+  port: 8083
+  forward-headers-strategy: framework
+
+spring:
+  application.name: mcp-server
+  ai.mcp.server:
+    name: agent-iam
+    version: 0.1.0
+    protocol: stateless  # A3, docs/compatibility.md
+
+management:
+  endpoints.web.exposure.include: health,info,metrics
+  endpoint.health.probes.enabled: true
+
+agent-iam:
+  issuer: ${PUBLIC_URL}
+  mcp-resource: ${PUBLIC_URL}/mcp
+  member-resource: urn:service:member-api
+  jwk-set-uri: ${AUTH_URL}/oauth2/jwks
+  clock-skew: 5s
+  auth-url: ${AUTH_URL}
+  member-url: ${MEMBER_URL}
+  connect-timeout: 1s
+  read-timeout: 10s
+  service-client:
+    id: svc-mcp
+    secret: ${SVC_MCP_SECRET:}
+    private-key-file: ${SVC_MCP_PRIVATE_KEY_FILE:}

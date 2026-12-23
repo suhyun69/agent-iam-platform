@@ -1,0 +1,74 @@
+# 로컬 전체 스택: docker compose -f infra/compose.yaml up --build --wait
+# 비밀번호와 secret은 공개된 로컬 전용 값이다. 다른 환경에서 쓰지 않는다.
+name: agent-iam
+
+x-app: &app
+  environment: &env
+    SPRING_PROFILES_ACTIVE: local
+    AUTH_URL: http://auth-server:8081
+    MEMBER_URL: http://member-api:8082
+    MCP_URL: http://mcp-server:8083
+    DB_URL: jdbc:postgresql://postgres:5432/agentiam
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-health: &health
+  interval: 3s
+  timeout: 3s
+  retries: 40
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    environment:
+      POSTGRES_DB: agentiam
+      POSTGRES_PASSWORD: local-only-admin
+      IAM_DB_PASSWORD: local-only-iam
+      MEMBER_DB_PASSWORD: local-only-member
+    volumes:
+      - ./postgres:/docker-entrypoint-initdb.d:ro
+      - postgres-data:/var/lib/postgresql/data
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    healthcheck:
+      <<: *health
+      # TCP로 확인한다. 초기화 중인 임시 서버는 소켓만 연다.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "agentiam"]
+
+  auth-server:
+    <<: *app
+    build: {context: .., dockerfile: apps/auth-server/Dockerfile}
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/actuator/health"]
+
+  member-api:
+    <<: *app
+    build: {context: .., dockerfile: apps/member-api/Dockerfile}
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8082/actuator/health"]
+
+  mcp-server:
+    <<: *app
+    build: {context: .., dockerfile: apps/mcp-server/Dockerfile}
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/actuator/health"]
+
+  # 밖에 여는 앱은 gateway뿐이다.
+  gateway:
+    <<: *app
+    build: {context: .., dockerfile: apps/gateway/Dockerfile}
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/actuator/health"]
+
+volumes:
+  postgres-data:

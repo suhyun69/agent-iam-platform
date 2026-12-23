@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-**구현 전 단계다.** 문서와 TLA+ 명세만 있고 코드, Gradle 빌드, Compose 파일은 아직 없다. `docs/requirements.md`와 `docs/architecture.md`는 사용자가 확정했다(1단계). `spec/`의 명세(2단계)와 `docs/plan.md`의 계획(3단계)도 확정했다. 다음은 4단계 구현이며 `docs/plan.md`의 0-1부터 시작한다. Gradle과 Compose 명령, 아래 구조는 설계서가 정한 목표이며, 해당 파일이 생기면 이 절과 명령을 실제에 맞게 갱신한다.
+**4단계(구현) 중이다.** 1~3단계의 문서와 명세는 사용자가 확정했다. `docs/plan.md`의 0-1(호환성 확인, 결과는 `docs/compatibility.md`)과 0-2(모듈 뼈대)가 끝났고 다음은 0-3 공통 계약이다. 앱은 시작 클래스와 설정만 있고 기능은 아직 없다. `libs/`와 `spec-conformance`, `e2e`에는 빌드 설정만 있다.
 
 원문은 설계서 [docs/agent-iam-architecture-v0.1.md](docs/agent-iam-architecture-v0.1.md)다. DB 테이블(§5), 토큰 claim(§7), HTTP 경로(§8), MCP tool(§9), 인가 절차(§10), 필수 테스트 케이스(§13)는 관련 작업 전에 해당 절을 읽는다. 아래에서 §는 모두 설계서의 절이다.
 
@@ -52,16 +52,20 @@ spec/tlc.sh -v R08_bad_token_only  # 모델 하나와 반례
 
 모델은 요구사항마다 `safe`(통과), `bad_*`(의도한 규칙에서 반례), `reach`(문제 상황이 실제로 생기는지 확인) 세 종류다. 기대 결과는 `.cfg` 첫머리의 `EXPECT:`에 적는다.
 
-구현 후에 쓸 명령:
-
 ```bash
-./gradlew clean check                          # 전체 빌드 + 테스트
-./gradlew :apps:auth-server:bootRun            # 앱 하나 실행
-./gradlew :apps:member-api:test --tests 'FQCN.method'   # 단일 테스트
-docker compose -f infra/compose.yaml up --build         # 전체 로컬 스택
+./gradlew clean check                                       # 전체 빌드 + 테스트 (Docker 필요)
+./gradlew :apps:member-api:test --tests 'FQCN.method'       # 단일 테스트
+docker compose -f infra/compose.yaml up --build --wait      # 전체 로컬 스택. 밖에 여는 앱은 gateway(8080)뿐이다
+infra/check.sh                                              # 떠 있는 스택의 health와 schema 격리
+docker compose -f infra/compose.yaml up -d --wait postgres  # 앱을 직접 실행할 때 필요한 DB만
+./gradlew :apps:auth-server:bootRun                         # 앱 하나 실행 (local 프로필)
+./gradlew :e2e:test -Pe2e                                   # 떠 있는 스택을 검사. check에는 들어가지 않는다
+./gradlew resolveAndLockAll --write-locks                   # 의존성을 바꾼 뒤 lockfile 갱신
 ```
 
-통합 테스트는 Testcontainers PostgreSQL을 쓰므로 Docker가 필요하다.
+- 버전은 `gradle/libs.versions.toml`에만 적고 나머지는 Spring Boot BOM이 강제한다. 공통 빌드 설정은 `build-logic/`에 있다.
+- `application-local.yml`과 Compose의 비밀번호는 공개된 로컬 전용 값이다. `application.yml`에는 비밀의 기본값을 두지 않는다.
+- PostgreSQL 초기화 스크립트는 볼륨을 처음 만들 때만 실행된다. 고치면 `docker compose -f infra/compose.yaml down -v`로 볼륨을 지워야 반영된다.
 
 ## 아키텍처
 
@@ -105,5 +109,5 @@ docker compose -f infra/compose.yaml up --build         # 전체 로컬 스택
 ## 범위와 버전
 
 - 설계서의 로드맵은 P0(호환성 스파이크) → P1(회원 인증) → P2(위임) → P3(MCP) → P4(변경·멱등) → P5(강화)이고 P6는 MVP 밖이다. 완료 기준은 §12에 있다. `docs/plan.md`의 단계 번호(0, 1, …)는 병렬 작업 묶음이며 P0~P6와 다르다.
-- Spring Boot / Cloud / AI / Security 조합과 MCP 스펙 revision은 아직 미정이다. P0에서 공식 호환표와 실제 빌드로 확정하고 BOM과 lockfile로 고정한다. SNAPSHOT은 금지다.
+- Spring과 MCP의 버전은 `docs/compatibility.md`에서 확정했고 BOM과 lockfile로 고정한다. SNAPSHOT은 금지다.
 - MVP 제외 범위: 결제·원장, 공개 동적 client 등록(DCR), 재위임, Kafka/Kubernetes/Redis 필수화.

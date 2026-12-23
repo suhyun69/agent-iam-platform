@@ -1,0 +1,14 @@
+*
+!apps
+!libs
+!build-logic
+!gradle
+!spec-conformance
+!e2e
+!gradlew
+!*.gradle.kts
+!gradle.properties
+**/build
+**/.gradle
+**/.kotlin
+**/.env
