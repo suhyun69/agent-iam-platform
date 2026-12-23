@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title}">Agent IAM</title>
+    <style>
+        :root { color-scheme: light dark; }
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 4rem 1rem; font: 16px/1.6 system-ui, sans-serif; background: light-dark(#f5f6f8, #16181c); color: light-dark(#1d2129, #e8eaee); }
+        main { max-width: 24rem; margin: 0 auto; padding: 2rem; border-radius: 12px; background: light-dark(#fff, #22252b); }
+        h1 { margin: 0 0 1.5rem; font-size: 1.5rem; }
+        label { display: block; margin-top: 1rem; font-weight: 600; }
+        input { width: 100%; margin-top: .25rem; padding: .6rem .75rem; border: 1px solid light-dark(#8a919e, #7a808c); border-radius: 8px; font: inherit; background: transparent; color: inherit; }
+        button { width: 100%; margin-top: 1.5rem; padding: .7rem; border: 0; border-radius: 8px; font: inherit; font-weight: 600; background: #2457d6; color: #fff; cursor: pointer; }
+        a { color: light-dark(#2457d6, #8fb0ff); }
+        :focus-visible { outline: 3px solid #7aa2ff; outline-offset: 2px; }
+        .hint { margin: .25rem 0 0; font-size: .875rem; color: light-dark(#565d6b, #aab0bc); }
+        .notice, .error { margin: 0 0 1rem; padding: .75rem 1rem; border-radius: 8px; }
+        .notice { background: light-dark(#e8effe, #26334f); }
+        .error { background: light-dark(#fdeaea, #4a2628); }
+    </style>
+</head>
+</html>
