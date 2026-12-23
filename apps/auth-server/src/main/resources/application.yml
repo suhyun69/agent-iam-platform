@@ -12,6 +12,7 @@ spring:
     url: ${DB_URL}
     username: iam
     password: ${DB_PASSWORD}
+    hikari.connection-timeout: 2000  # ms. DB가 멈추면 부르는 쪽의 제한 시간보다 먼저 실패한다
   flyway.default-schema: iam
 
 management:
