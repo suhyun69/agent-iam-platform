@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
     testImplementation(project(":libs:tla-annotations"))
+    testImplementation("net.bytebuddy:byte-buddy") // 안에 든 ASM으로 클래스 파일을 읽는다
 }
 
 val apps = listOf("gateway", "auth-server", "member-api", "mcp-server")
@@ -16,10 +17,15 @@ tasks.test {
     })
     val specDir = rootDir.resolve("spec")
     val planFile = rootDir.resolve("docs/plan.md")
+    val mappingFile = rootDir.resolve("docs/spec-mapping.md")
+    val write = providers.gradleProperty("writeSpecMapping").isPresent
     inputs.files(classDirs).withPropertyName("appClasses").withPathSensitivity(PathSensitivity.RELATIVE)
-    inputs.files(fileTree(specDir) { include("*.tla", "*.cfg") }, planFile)
+    inputs.files(fileTree(specDir) { include("*.tla", "*.cfg") }, planFile, mappingFile)
         .withPropertyName("spec").withPathSensitivity(PathSensitivity.RELATIVE)
     systemProperty("spec.classDirs", classDirs.asPath)
     systemProperty("spec.dir", specDir.path)
     systemProperty("spec.plan", planFile.path)
+    systemProperty("spec.mapping", mappingFile.path)
+    systemProperty("spec.mapping.write", write)
+    outputs.upToDateWhen { !write }
 }
