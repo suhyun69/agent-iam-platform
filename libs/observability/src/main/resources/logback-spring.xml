@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 모든 앱이 함께 쓴다. local은 읽기 쉬운 줄, 그 밖에는 JSON이다. 어느 쪽이든 비밀을 가린 뒤에만 나간다. -->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+
+    <springProfile name="local">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="io.agentiam.observability.MaskingEncoder">
+                <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+                    <pattern>%d{HH:mm:ss.SSS} %5p [%X{traceId:-}] %-40.40logger{39} : %m%n%wEx</pattern>
+                    <charset>UTF-8</charset>
+                </encoder>
+            </encoder>
+        </appender>
+    </springProfile>
+    <springProfile name="!local">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="io.agentiam.observability.MaskingEncoder">
+                <encoder class="org.springframework.boot.logging.logback.StructuredLogEncoder">
+                    <format>logstash</format>
+                    <charset>UTF-8</charset>
+                </encoder>
+            </encoder>
+        </appender>
+    </springProfile>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>

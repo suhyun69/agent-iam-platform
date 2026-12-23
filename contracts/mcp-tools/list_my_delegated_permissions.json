@@ -1,0 +1,43 @@
+{
+  "name": "list_my_delegated_permissions",
+  "title": "위임된 권한 조회",
+  "description": "이 연결에 허용된 권한과 만료 시각을 조회한다.",
+  "requiredScope": null,
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "delegation_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "scopes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "expires_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "delegation_id",
+      "scopes",
+      "expires_at"
+    ]
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

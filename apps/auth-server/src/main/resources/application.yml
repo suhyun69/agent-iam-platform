@@ -28,6 +28,7 @@ agent-iam:
     internal-token: 60s  # Q14
     delegation: 30d      # Q14
     web-token: 5m        # 임시. 요구사항에 정해지지 않았다
+    service-token: 5m    # 임시. 서비스가 인가와 위임 조회 API를 부를 때 쓴다
     authorization-code: 5m
   signing-key:
     file: ${SIGNING_KEY_FILE:}

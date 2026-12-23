@@ -1,0 +1,136 @@
+openapi: 3.1.0
+info:
+  title: Member API
+  version: 0.1.0
+  description: |
+    회원은 언제나 토큰의 `sub`다. 경로, 헤더, 본문으로 회원을 지정할 수 없다(R01).
+
+    - `/api/v1/**`: 회원이 웹에서 직접 부른다. WEB 토큰만 받는다.
+    - `/internal/v1/**`: `mcp-server`가 위임으로 부른다. INTERNAL 토큰만 받고, gateway에 노출하지 않는다.
+
+    모든 요청은 토큰 검증 → scope 확인 → Auth의 인가 결정 → 실행 순서로 처리한다. 결정을 받지 못하면 조회도
+    거절한다(R07). 프로필이 없으면 첫 요청 때 만든다(R17).
+
+    토큰 종류는 `libs/security-contract`의 `TokenKind`에 있다.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/v1/me:
+    get:
+      operationId: getMyProfile
+      summary: 내 프로필 조회
+      security: [{webToken: ["member:read"]}]
+      responses: &readResponses
+        "200": {$ref: "#/components/responses/Profile"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /api/v1/me/profile:
+    patch:
+      operationId: updateMyProfile
+      summary: 내 표시명 변경
+      security: [{webToken: ["member:profile:update"]}]
+      parameters: &updateParameters
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody: &updateBody
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/UpdateProfileRequest"}
+      responses: &updateResponses
+        "200": {$ref: "#/components/responses/Profile"}
+        "400": {$ref: "#/components/responses/InvalidRequest"}
+        "401": {$ref: "#/components/responses/Unauthenticated"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/IdempotencyKeyReused"}
+        "503": {$ref: "#/components/responses/Unavailable"}
+  /internal/v1/me:
+    get:
+      operationId: getDelegatedProfile
+      summary: 위임한 회원의 프로필 조회
+      security: [{internalToken: ["member:read"]}]
+      responses: *readResponses
+  /internal/v1/me/profile:
+    patch:
+      operationId: updateDelegatedProfile
+      summary: 위임한 회원의 표시명 변경
+      security: [{internalToken: ["member:profile:update"]}]
+      parameters: *updateParameters
+      requestBody: *updateBody
+      responses: *updateResponses
+components:
+  securitySchemes:
+    webToken: {type: http, scheme: bearer, bearerFormat: JWT, description: WEB 토큰}
+    internalToken: {type: http, scheme: bearer, bearerFormat: JWT, description: INTERNAL 토큰}
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        회원, 호출 주체, 작업, 키가 같으면 같은 요청이다(R14). 호출 주체는 위임이면 연결 ID, 웹이면 client ID다.
+        같은 키에 같은 내용이면 처음 결과를 그대로 주고, 다른 내용이면 409다. 거절되거나 실패한 키는 다시 쓸 수 있다.
+      schema: {type: string, pattern: "^[A-Za-z0-9._:-]{1,128}$"}
+  responses:
+    Profile:
+      description: 프로필
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/ProfileResponse"}
+    InvalidRequest: &error
+      description: INVALID_REQUEST
+      content:
+        application/problem+json:
+          schema: {$ref: "#/components/schemas/ApiError"}
+    Unauthenticated:
+      <<: *error
+      description: UNAUTHENTICATED. 토큰이 없거나 이 경로에 쓸 수 없는 토큰이다
+    Forbidden:
+      <<: *error
+      description: INSUFFICIENT_SCOPE 또는 ACCESS_DENIED. 거절의 자세한 이유는 감사에만 남긴다
+    IdempotencyKeyReused:
+      <<: *error
+      description: IDEMPOTENCY_KEY_REUSED. 같은 키에 다른 내용이 왔다
+    Unavailable:
+      <<: *error
+      description: |
+        POLICY_UNAVAILABLE(결정을 받지 못함) 또는 COMMIT_DEADLINE_EXCEEDED(인가 후 5초가 지나 롤백함, R18).
+        변경되지 않았으므로 같은 키로 다시 시도한다
+  schemas:
+    ProfileResponse:
+      type: object
+      additionalProperties: false
+      required: [memberId, displayName, version, updatedAt]
+      properties:
+        memberId: {type: string, format: uuid}
+        displayName: {type: string, description: "처음 값은 `회원-<ID 앞 8자>`다"}
+        version: {type: integer, format: int64, minimum: 1}
+        updatedAt: {type: string, format: date-time}
+    UpdateProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [displayName]
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 50, description: 앞뒤 공백과 제어 문자는 받지 않는다}
+    ApiError:
+      type: object
+      additionalProperties: false
+      required: [title, status, code]
+      properties:
+        title: {type: string}
+        status: {type: integer}
+        code:
+          type: string
+          enum:
+            - INVALID_REQUEST
+            - UNAUTHENTICATED
+            - INSUFFICIENT_SCOPE
+            - ACCESS_DENIED
+            - NOT_FOUND
+            - IDEMPOTENCY_KEY_REUSED
+            - RATE_LIMITED
+            - INTERNAL_ERROR
+            - POLICY_UNAVAILABLE
+            - COMMIT_DEADLINE_EXCEEDED
+        detail: {type: string}
+        traceId: {type: string}

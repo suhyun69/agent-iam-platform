@@ -8,4 +8,6 @@ dependencies {
     api("io.micrometer:micrometer-tracing")
     implementation("org.springframework.boot:spring-boot-autoconfigure")
     runtimeOnly("org.springframework.boot:spring-boot-micrometer-tracing-brave")
+    // 없으면 위의 자동 설정이 조용히 꺼져 trace ID가 비게 된다.
+    runtimeOnly("io.micrometer:micrometer-tracing-bridge-brave")
 }

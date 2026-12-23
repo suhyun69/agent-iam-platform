@@ -1,0 +1,59 @@
+{
+  "name": "update_my_display_name",
+  "title": "내 표시명 변경",
+  "description": "위임한 회원 본인의 표시명을 바꾼다. 실패하거나 응답을 받지 못해 다시 부를 때는 같은 idempotency_key를 쓴다.",
+  "requiredScope": "member:profile:update",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "display_name": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 50,
+        "description": "새 표시명. 앞뒤 공백 없이 1~50자."
+      },
+      "idempotency_key": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+        "description": "변경 하나마다 새로 만드는 고유한 값(예: UUID)."
+      }
+    },
+    "required": [
+      "display_name",
+      "idempotency_key"
+    ]
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "member_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "member_id",
+      "display_name",
+      "version",
+      "updated_at"
+    ]
+  },
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

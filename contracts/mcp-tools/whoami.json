@@ -1,0 +1,54 @@
+{
+  "name": "whoami",
+  "title": "연결 정보 확인",
+  "description": "이 연결이 어떤 회원, client, 위임으로 인증되었는지 확인한다.",
+  "requiredScope": null,
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "member_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "client_id": {
+        "type": "string"
+      },
+      "client_name": {
+        "type": "string"
+      },
+      "connection_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "delegation_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "agent_verified": {
+        "const": false,
+        "description": "이 서버는 어떤 agent가 부르는지 확인하지 못한다."
+      }
+    },
+    "required": [
+      "member_id",
+      "client_id",
+      "client_name",
+      "connection_id",
+      "delegation_id",
+      "agent_verified"
+    ]
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}

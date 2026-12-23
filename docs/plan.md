@@ -63,11 +63,14 @@
   - `contracts/**`: Member와 IAM의 OpenAPI, MCP 도구 스키마와 필요한 scope
   - `apps/auth-server/src/main/resources/db/migration/**`, `apps/member-api/src/main/resources/db/migration/**`: MVP의 모든 테이블
   - `auth:contract`: Auth 안의 작업이 서로 부르는 인터페이스
+  - `auth:audit`의 `JdbcAuthAudit`: 1-1과 1-2가 함께 쓰므로 감사 저장을 미리 만든다
+  - gateway의 `reactor.context-propagation`, auth-server의 `ttl.service-token` 설정, 기동 테스트가 공용 DB를 쓰게 하는 수정
 - 먼저 끝나야 할 작업: 0-2
 - 정할 것: `auth:contract`의 인터페이스
   - `DelegationLifecycle`: 위임 생성, 끝내기(이유 포함), 계정 정지와 해제. 부른 쪽의 트랜잭션에 참여한다
   - `DelegationGuard`: 위임, 연결, 계정 행을 정해진 순서로 잠그고 유효한지 확인한다. 순서는 계정 → 연결 → 위임이다
   - `TokenGrantExtension`: 2-2가 토큰 endpoint에 교환 방식을 끼워 넣는 자리
+  - `AuthAudit`: 인증 감사 한 건을 부른 쪽의 트랜잭션에 저장한다
 - 완료 조건: 두 schema의 migration이 빈 DB에 적용되고, 유일 제약을 어기는 INSERT가 실패한다. 가리기 테스트가 통과한다. **사용자가 계약을 확인했다**
 
 ### 1-1 위임 상태

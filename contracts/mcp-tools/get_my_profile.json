@@ -1,0 +1,44 @@
+{
+  "name": "get_my_profile",
+  "title": "내 프로필 조회",
+  "description": "위임한 회원 본인의 프로필을 조회한다.",
+  "requiredScope": "member:read",
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  },
+  "outputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "member_id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "display_name": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer"
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "required": [
+      "member_id",
+      "display_name",
+      "version",
+      "updated_at"
+    ]
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  }
+}
