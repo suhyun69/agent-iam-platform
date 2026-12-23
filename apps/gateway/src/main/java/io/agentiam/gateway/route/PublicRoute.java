@@ -16,8 +16,10 @@ import org.springframework.web.util.pattern.PathPatternParser;
  */
 public enum PublicRoute {
     LOGIN(Upstream.AUTH, null, "/login", HttpMethod.GET, HttpMethod.POST),
-    SIGNUP(Upstream.AUTH, null, "/signup", HttpMethod.POST),
-    AUTHORIZE(Upstream.AUTH, null, "/oauth2/authorize", HttpMethod.GET),
+    SIGNUP(Upstream.AUTH, null, "/signup", HttpMethod.GET, HttpMethod.POST),
+    /** POST는 동의 화면의 제출이다. */
+    AUTHORIZE(Upstream.AUTH, null, "/oauth2/authorize", HttpMethod.GET, HttpMethod.POST),
+    CONSENT(Upstream.AUTH, null, "/oauth2/consent", HttpMethod.GET),
     TOKEN(Upstream.AUTH, null, "/oauth2/token", HttpMethod.POST),
     REVOKE_TOKEN(Upstream.AUTH, null, "/oauth2/revoke", HttpMethod.POST),
     AUTH_SERVER_METADATA(Upstream.AUTH, null, "/.well-known/oauth-authorization-server", HttpMethod.GET),

@@ -147,6 +147,17 @@
 - 맡은 것: 설계서 §8의 경로 표, 경로별 토큰 기본 검증, 외부 보안 헤더 제거, `/internal/**` 차단, 메모리 rate limit(한도는 설정값), 401 응답의 `WWW-Authenticate` 보존
 - 완료 조건: 가짜 뒷단으로 경로 표의 모든 줄을 확인한다. 인코딩하거나 `..`을 섞은 내부 경로도 막는다. 한도를 넘으면 429를 준다
 
+### 2단계 작업 사이의 약속
+
+2-1~2-4는 동시에 진행하므로 서로의 코드 대신 이 약속과 `contracts/`를 본다.
+
+- 로그인한 session의 principal 이름(`Authentication.getName()`)은 회원 ID(UUID 문자열)다. 2-3이 만들고 2-1이 쓴다
+- Auth의 보안 체인: `/internal/**`는 1-2(`@Order(1)`), 라이브러리의 OAuth endpoint와 `/oauth2/consent`는 2-1(`@Order(2)`), `/login`, `/signup`, `/api/v1/me/**`는 2-3(`@Order(3)`), 나머지는 health만 열고 모두 거절하는 체인을 2-1(`@Order(4)`)이 만든다. 로그인이 필요하면 `/login`으로 보내고, 로그인한 뒤 원래 요청으로 돌아온다
+- 서명 키: 2-1이 `JWKSource<SecurityContext>` bean 하나를 만들고 RS256으로 서명한다. 2-2는 이 bean만 받아 쓴다
+- 등록된 client의 scope: `svc-mcp`는 `member:read`, `member:profile:update`, `delegation:read`, `svc-member`는 `policy:check`다. 앞의 둘은 토큰 교환에만 쓰고 client_credentials로는 주지 않는다
+- 서비스 인증: 운영 키 파일은 PKCS#8 PEM 형식의 RSA 개인 키, client assertion의 `aud`는 issuer다. 1-3이 이렇게 보낸다
+- 웹 client에는 연결과 위임을 만들지 않고 refresh token을 주지 않는다. 계정이 ACTIVE일 때만 발급한다
+
 ### 2-1 OAuth 발급
 
 - 구현할 액션

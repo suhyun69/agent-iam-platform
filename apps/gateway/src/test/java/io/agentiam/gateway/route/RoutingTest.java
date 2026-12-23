@@ -18,7 +18,10 @@ class RoutingTest extends GatewayFixture {
     @CsvSource({
             "GET,    /login,                                            auth,   none",
             "POST,   /login,                                            auth,   none",
+            "GET,    /signup,                                           auth,   none",
             "POST,   /signup,                                           auth,   none",
+            "POST,   /oauth2/authorize,                                 auth,   none",
+            "GET,    /oauth2/consent,                                   auth,   none",
             "GET,    /oauth2/authorize,                                 auth,   none",
             "POST,   /oauth2/token,                                     auth,   none",
             "POST,   /oauth2/revoke,                                    auth,   none",
@@ -51,7 +54,7 @@ class RoutingTest extends GatewayFixture {
 
     @ParameterizedTest
     @CsvSource({
-            "GET, /", "GET, /unknown", "GET, /signup", "DELETE, /login", "POST, /oauth2/authorize", "GET, /oauth2/token",
+            "GET, /", "GET, /unknown", "PUT, /signup", "DELETE, /login", "PUT, /oauth2/authorize", "POST, /oauth2/consent", "GET, /oauth2/token",
             "GET, /oauth2/introspect", "POST, /oauth2/introspect", "POST, /oauth2/jwks", "GET, /mcp/", "POST, /mcp/",
             "GET, /mcp/x", "PUT, /mcp", "PATCH, /mcp", "OPTIONS, /mcp", "GET, /api/v1/me/", "POST, /api/v1/me",
             "DELETE, /api/v1/me", "GET, /api/v1/me/profile", "PUT, /api/v1/me/profile", "GET, /API/v1/me",

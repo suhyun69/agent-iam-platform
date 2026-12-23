@@ -278,8 +278,9 @@ sequenceDiagram
 
 | Path / Method | 목적지 | 인증/권한 |
 |---|---|---|
-| GET/POST /login; POST /signup | Auth | browser session, CSRF 보호 |
-| GET /oauth2/authorize | Auth | 로그인 및 consent |
+| GET/POST /login; GET/POST /signup | Auth | browser session, CSRF 보호 |
+| GET/POST /oauth2/authorize | Auth | 로그인 및 consent; POST는 동의 제출, CSRF 보호 |
+| GET /oauth2/consent | Auth | 동의 화면; 로그인 session |
 | POST /oauth2/token | Auth | OAuth grant/client rules; public PKCE와 private service 구분 |
 | POST /oauth2/revoke | Auth | OAuth client/grant rules |
 | GET /.well-known/oauth-authorization-server | Auth | public |
