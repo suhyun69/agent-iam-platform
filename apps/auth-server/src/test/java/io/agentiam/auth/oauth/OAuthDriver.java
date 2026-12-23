@@ -8,6 +8,7 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import io.agentiam.auth.contract.DelegationLifecycle;
 import io.agentiam.auth.contract.DelegationLifecycle.Created;
+import io.agentiam.auth.contract.LoginSessions;
 import io.agentiam.auth.delegation.DelegationFixture;
 import io.agentiam.security.Audiences;
 import io.agentiam.security.TokenClaims;
@@ -90,9 +91,15 @@ class OAuthDriver {
     }
 
     static MockHttpSession login(UUID member) {
+        return login(member, 0);
+    }
+
+    /** @param generation 지금까지 정지된 횟수. 작으면 정지 전에 로그인한 session이다 */
+    static MockHttpSession login(UUID member, int generation) {
         var session = new MockHttpSession();
         session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, new SecurityContextImpl(
-                UsernamePasswordAuthenticationToken.authenticated(member.toString(), null, List.of())));
+                UsernamePasswordAuthenticationToken.authenticated(
+                        member.toString(), null, List.of(LoginSessions.generation(generation)))));
         return session;
     }
 
@@ -149,10 +156,15 @@ class OAuthDriver {
     /** 화면에서 CSRF 토큰을 읽어 브라우저처럼 보낸다. scope가 없으면 거절이다. */
     MockHttpServletResponse answer(MockHttpSession session, String client, String state, String... scopes)
             throws Exception {
-        var html = page(session, state).getContentAsString();
-        var csrf = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"").matcher(html);
+        return submit(session, client, state, csrf(session, state), scopes);
+    }
+
+    /** 동의 화면을 열어 CSRF 토큰을 읽는다. */
+    String csrf(MockHttpSession session, String state) throws Exception {
+        var csrf = Pattern.compile("name=\"_csrf\"[^>]*value=\"([^\"]+)\"")
+                .matcher(page(session, state).getContentAsString());
         assertThat(csrf.find()).isTrue();
-        return submit(session, client, state, csrf.group(1), scopes);
+        return csrf.group(1);
     }
 
     MockHttpServletResponse submit(MockHttpSession session, String client, String state, String csrf,

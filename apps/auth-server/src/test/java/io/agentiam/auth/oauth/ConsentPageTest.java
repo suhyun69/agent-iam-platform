@@ -9,8 +9,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.agentiam.auth.contract.DelegationLifecycle;
 import io.agentiam.security.Scopes;
 import io.agentiam.test.Race;
+import io.agentiam.tla.TlaInvariant;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
 
@@ -137,19 +140,45 @@ class ConsentPageTest {
         assertThat(oauth.rows(member)).containsExactly(1, 1, 1, 1);
     }
 
-    @Test
-    void 로그인한_뒤_정지된_계정은_동의해도_아무것도_생기지_않는다() throws Exception {
+    /** 동의 화면을 열어 둔 채 정지된다. 정지가 풀려도 그 session으로는 동의할 수 없다. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @TlaInvariant("R13.OldLoginNeverUsed")
+    void 로그인한_뒤_정지된_계정은_동의해도_아무것도_생기지_않는다(boolean enabledAgain) throws Exception {
         for (var request : List.of(request(), webRequest())) {
             var member = oauth.grants.member();
             var session = login(member);
             var state = oauth.ask(session, request);
+            var csrf = oauth.csrf(session, state);
             lifecycle.disableAccount(member);
+            if (enabledAgain) {
+                lifecycle.enableAccount(member);
+            }
 
-            var response = oauth.answer(session, request.get("client_id"), state, Scopes.MEMBER_READ);
+            var response = oauth.submit(
+                    session, request.get("client_id").toString(), state, csrf, Scopes.MEMBER_READ);
 
             assertThat(parameter(response, "error")).isEqualTo("access_denied");
             assertThat(parameter(response, "code")).isNull();
             assertThat(oauth.rows(member)).containsExactly(0, 0, 0, 0);
         }
+    }
+
+    @Test
+    @TlaInvariant("R13.OldLoginNeverUsed")
+    void 정지_전의_session은_정지가_풀려도_다시_로그인해야_한다() throws Exception {
+        var member = oauth.grants.member();
+        var opening = login(member);
+        var state = oauth.ask(opening, request());
+        var authorizing = login(member);
+        lifecycle.disableAccount(member);
+        lifecycle.enableAccount(member);
+
+        assertThat(oauth.page(opening, state).getRedirectedUrl()).endsWith("/login");
+        assertThat(oauth.authorize(authorizing, request()).getRedirectedUrl()).endsWith("/login");
+
+        assertThat(opening.isInvalid()).isTrue();
+        assertThat(authorizing.isInvalid()).isTrue();
+        assertThat(oauth.ask(login(member, 1), request())).isNotBlank();
     }
 }

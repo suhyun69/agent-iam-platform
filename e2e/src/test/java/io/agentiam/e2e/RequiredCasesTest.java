@@ -243,6 +243,10 @@ class RequiredCasesTest {
         assertThat(ANYONE.get("/api/v1/me", "Authorization", "Bearer " + web).status()).isEqualTo(403);
         Stack.account("enable", member.email);
         assertDenied(disabled);
+        // 정지 전의 로그인 session은 살아나지 않는다(R13).
+        assertThat(member.browser.get("/api/v1/me/delegations").status()).isEqualTo(401);
+        member.login();
+        assertThat(member.connect(READ).call("get_my_profile").succeeded()).isTrue();
     }
 
     @Test

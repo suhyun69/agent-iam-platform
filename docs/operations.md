@@ -95,7 +95,8 @@ java -Dloader.main=io.agentiam.auth.account.AccountCommand -cp /app/app.jar org.
 
 - `enable`로 푼다. 정지할 때 끝난 위임은 되살아나지 않는다.
 - 종료 코드는 0 성공, 1 실패 또는 결과를 모름(다시 실행), 2 사용법 오류, 3 계정 없음이다.
-- 아직은 정지를 풀면 정지 전의 로그인 session을 다시 쓸 수 있다. 막아야 하면 `auth-server`를 다시 켠다. session이 메모리에만 있어 모두 로그아웃된다.
+- 정지 전의 로그인 session과 아직 쓰지 않은 웹 code는 정지가 풀려도 쓸 수 없다. 회원이 다시 로그인한다.
+- 웹 access token은 5분 동안 남는다. 정지된 동안은 거절되지만, 5분 안에 정지를 풀면 만료될 때까지 다시 쓸 수 있다.
 
 ## 장애 때의 동작
 

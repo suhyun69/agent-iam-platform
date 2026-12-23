@@ -7,7 +7,6 @@ import io.agentiam.auth.contract.EndReason;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Map;
-import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
@@ -45,12 +44,6 @@ class Grants {
         guard.lockByAuthorization(authorizationId)
                 .filter(grant -> grant.clientId().equals(clientId))
                 .ifPresent(grant -> lifecycle.end(grant.delegationId(), reason));
-    }
-
-    /** ACTIVE 계정을 잡아 둔다. 위임이 없는 웹 client가 쓴다. */
-    boolean lockActiveAccount(UUID memberId) {
-        return jdbc.sql("SELECT status FROM accounts WHERE member_id = ? FOR NO KEY UPDATE")
-                .param(memberId).query(String.class).optional().filter("ACTIVE"::equals).isPresent();
     }
 
     Instant now() {

@@ -1,18 +1,23 @@
 package io.agentiam.auth.account;
 
+import io.agentiam.auth.contract.LoginSessions;
+import io.agentiam.tla.TlaAction;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /** 계정의 가입과 조회. 상태는 {@code DelegationLifecycle}로만 바꾼다. */
 @Component
-class Accounts {
+class Accounts implements LoginSessions {
 
-    private record Credentials(UUID memberId, String passwordHash, String status) {
+    private record Credentials(UUID memberId, String passwordHash, String status, int loginGeneration) {
     }
 
     private final JdbcClient jdbc;
@@ -36,22 +41,39 @@ class Accounts {
 
     /**
      * 로그인할 계정. 이름이 회원 ID이므로 로그인한 session의 {@code Authentication.getName()}도 회원 ID다.
+     * 세대는 비밀번호와 함께 읽는다. 로그인하는 사이에 정지되면 그 session은 쓸 수 없다.
      * principal은 OAuth authorization과 함께 JSON으로 저장되므로 Spring Security의 {@link User}를 그대로 쓴다.
      */
+    @TlaAction("R13.Login")
     UserDetails loadForLogin(String emailInput) {
         return Email.normalize(emailInput)
-                .flatMap(email -> jdbc.sql("SELECT member_id, password_hash, status FROM accounts WHERE email = ?")
+                .flatMap(email -> jdbc.sql(
+                        "SELECT member_id, password_hash, status, login_generation FROM accounts WHERE email = ?")
                         .param(email).query(Credentials.class).optional())
                 .map(account -> User.withUsername(account.memberId().toString())
                         .password(account.passwordHash())
                         .disabled(!account.status().equals("ACTIVE"))
-                        .authorities(List.of())
+                        .authorities(List.of(LoginSessions.generation(account.loginGeneration())))
                         .build())
                 .orElseThrow(() -> new UsernameNotFoundException("계정이 없다"));
     }
 
-    boolean isActive(UUID memberId) {
-        return jdbc.sql("SELECT status = 'ACTIVE' FROM accounts WHERE member_id = ?")
-                .param(memberId).query(Boolean.class).optional().orElse(false);
+    @Override
+    @TlaAction("R13.Manage")
+    public boolean accepts(Authentication login) {
+        return accepts(login, "");
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean lockIfAccepted(Authentication login) {
+        return accepts(login, " FOR NO KEY UPDATE");
+    }
+
+    private boolean accepts(Authentication login, String lock) {
+        return jdbc.sql("SELECT login_generation FROM accounts WHERE member_id = ? AND status = 'ACTIVE'" + lock)
+                .param(UUID.fromString(login.getName())).query(Integer.class).optional()
+                .filter(current -> LoginSessions.generationOf(login).equals(List.of(LoginSessions.generation(current))))
+                .isPresent();
     }
 }

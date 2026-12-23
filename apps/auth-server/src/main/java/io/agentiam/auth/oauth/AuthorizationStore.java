@@ -1,7 +1,7 @@
 package io.agentiam.auth.oauth;
 
+import io.agentiam.auth.contract.LoginSessions;
 import java.security.Principal;
-import java.util.List;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -74,14 +74,15 @@ class AuthorizationStore extends JdbcOAuth2AuthorizationService {
                 .stream().findFirst().map(this::findById);
     }
 
-    /** 로그인 방식이 바뀌어도 저장된 행을 읽을 수 있게 회원 ID만 남긴다. */
+    /** 로그인 방식이 바뀌어도 저장된 행을 읽을 수 있게 회원 ID와 로그인 세대만 남긴다. */
     private static OAuth2Authorization withPlainPrincipal(OAuth2Authorization authorization) {
         var key = Principal.class.getName();
         if (!(authorization.getAttribute(key) instanceof Authentication principal)) {
             return authorization;
         }
         return OAuth2Authorization.from(authorization)
-                .attribute(key, UsernamePasswordAuthenticationToken.authenticated(principal.getName(), null, List.of()))
+                .attribute(key, UsernamePasswordAuthenticationToken.authenticated(
+                        principal.getName(), null, LoginSessions.generationOf(principal)))
                 .build();
     }
 }

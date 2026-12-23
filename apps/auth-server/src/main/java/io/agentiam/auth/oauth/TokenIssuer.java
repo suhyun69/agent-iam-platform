@@ -2,16 +2,18 @@ package io.agentiam.auth.oauth;
 
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
+import io.agentiam.auth.contract.LoginSessions;
 import io.agentiam.security.Audiences;
 import io.agentiam.security.TokenClaims;
 import io.agentiam.security.TokenKind;
+import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.UUID;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.keygen.Base64StringKeyGenerator;
 import org.springframework.security.crypto.keygen.StringKeyGenerator;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -36,13 +38,15 @@ import org.springframework.stereotype.Component;
 class TokenIssuer {
 
     private final Grants grants;
+    private final LoginSessions logins;
     private final OAuthProperties properties;
     private final JwtGenerator accessTokens;
     private final StringKeyGenerator refreshTokens =
             new Base64StringKeyGenerator(Base64.getUrlEncoder().withoutPadding(), 96);
 
-    TokenIssuer(Grants grants, OAuthProperties properties, JWKSource<SecurityContext> keys) {
+    TokenIssuer(Grants grants, LoginSessions logins, OAuthProperties properties, JWKSource<SecurityContext> keys) {
         this.grants = grants;
+        this.logins = logins;
         this.properties = properties;
         this.accessTokens = new JwtGenerator(new NimbusJwtEncoder(keys));
         this.accessTokens.setJwtCustomizer(this::fill);
@@ -70,12 +74,14 @@ class TokenIssuer {
                 .contains(grantType)) {
             throw new OAuth2AuthenticationException(OAuth2ErrorCodes.UNSUPPORTED_GRANT_TYPE);
         } else if (OAuthClients.isWeb(client)) {
-            var member = UUID.fromString(authorization(context).getPrincipalName());
-            if (!grants.lockActiveAccount(member)) {
+            // 웹 토큰에는 위임이 없다. 정지 전에 받은 code를 정지가 풀린 뒤에 쓰지 못하게 로그인도 확인한다(R13).
+            var member = authorization(context).getPrincipalName();
+            if (!(authorization(context).getAttribute(Principal.class.getName()) instanceof Authentication login)
+                    || !logins.lockIfAccepted(login)) {
                 throw new OAuth2AuthenticationException(OAuth2ErrorCodes.INVALID_GRANT);
             }
             requireScopes(context, client.getScopes());
-            fill(context, TokenKind.WEB, member.toString(), properties.memberResource(), grants.now(), Instant.MAX);
+            fill(context, TokenKind.WEB, member, properties.memberResource(), grants.now(), Instant.MAX);
         } else {
             var grant = grants.requireDelegation(authorization(context).getId(), client);
             requireScopes(context, grant.scopes());

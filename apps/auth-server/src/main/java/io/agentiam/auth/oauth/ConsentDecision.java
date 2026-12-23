@@ -3,6 +3,7 @@ package io.agentiam.auth.oauth;
 import io.agentiam.auth.contract.AuthAudit;
 import io.agentiam.auth.contract.DelegationLifecycle;
 import io.agentiam.auth.contract.DelegationLifecycle.AccountNotActiveException;
+import io.agentiam.auth.contract.LoginSessions;
 import io.agentiam.tla.TlaAction;
 import java.util.UUID;
 import org.springframework.security.core.Authentication;
@@ -26,17 +27,17 @@ class ConsentDecision {
 
     private final AuthorizationStore store;
     private final DelegationLifecycle lifecycle;
-    private final Grants grants;
+    private final LoginSessions logins;
     private final AuthAudit audit;
     private final TransactionTemplate transaction;
     private final OAuth2AuthorizationConsentAuthenticationProvider library;
 
     ConsentDecision(AuthorizationStore store, RegisteredClientRepository clients, DelegationLifecycle lifecycle,
-            Grants grants, AuthAudit audit, OAuth2AuthorizationConsentService consents,
+            LoginSessions logins, AuthAudit audit, OAuth2AuthorizationConsentService consents,
             TransactionTemplate transaction) {
         this.store = store;
         this.lifecycle = lifecycle;
-        this.grants = grants;
+        this.logins = logins;
         this.audit = audit;
         this.transaction = transaction;
         this.library = new OAuth2AuthorizationConsentAuthenticationProvider(clients, store, consents);
@@ -60,18 +61,21 @@ class ConsentDecision {
                         UUID.fromString(asked.getPrincipalName()), answer.getClientId(), null, null, null));
                 return CommittedOutcome.rejected(e);
             }
-            grant(approved, asked);
+            grant(approved, asked, (Authentication) answer.getPrincipal());
             return CommittedOutcome.issued(approved);
         });
     }
 
-    private void grant(OAuth2AuthorizationCodeRequestAuthenticationToken approved, OAuth2Authorization asked) {
+    private void grant(OAuth2AuthorizationCodeRequestAuthenticationToken approved, OAuth2Authorization asked,
+            Authentication login) {
         var member = UUID.fromString(asked.getPrincipalName());
         try {
+            // 정지 전의 session으로는 동의할 수 없다(R13). 계정을 잠근 채 위임을 만들므로 그사이에 정지되지 않는다.
+            if (!logins.lockIfAccepted(login)) {
+                throw new AccountNotActiveException(member);
+            }
             if (!approved.getClientId().equals(OAuthClients.WEB)) {
                 lifecycle.create(member, asked.getRegisteredClientId(), asked.getId(), approved.getScopes());
-            } else if (!grants.lockActiveAccount(member)) {
-                throw new AccountNotActiveException(member);
             }
         } catch (AccountNotActiveException e) {
             // 로그인한 뒤에 정지되었다. 여기서 던지면 방금 저장한 code도 롤백된다.

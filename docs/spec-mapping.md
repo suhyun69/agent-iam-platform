@@ -216,15 +216,19 @@
 | Decide | `DelegationPolicy.decide` |
 | Disable | `JdbcDelegationLifecycle.disableAccount` |
 | Enable | `JdbcDelegationLifecycle.enableAccount` |
+| Login | `Accounts.loadForLogin` |
+| Manage | `Accounts.accepts` |
 
 | 규칙 | 테스트 |
 |---|---|
 | DisabledMeansNothing | `DelegationLifecycleTest.consentRacingWithDisablingLeavesNoActiveDelegation`, `DelegationLifecycleTest.disablingEndsEveryDelegationForGood`, `DelegationLifecycleTest.disablingWaitsForAConsentInProgress`, `PolicyApiTest.disabledAccountIsDeniedEvenIfTheDelegationIsActive` |
+| OldLoginNeverUsed | `ConsentPageTest.로그인한_뒤_정지된_계정은_동의해도_아무것도_생기지_않는다`, `ConsentPageTest.정지_전의_session은_정지가_풀려도_다시_로그인해야_한다`, `ManagementApiTest.loginRacingWithDisablingIsUsableOnlyIfItCameLater`, `ManagementApiTest.sessionFromBeforeDisablingStaysDeadAfterEnabling`, `WebAndServiceTokenTest.정지_전에_받은_웹_code는_정지가_풀려도_쓸_수_없다` |
 
 | 변수와 상수 | 코드 |
 |---|---|
 | account | `DelegationRows.Row.accountStatus`, `DelegationState.accountStatus` |
 | dlg | `DelegationRows.Row.status`, `DelegationState.Delegation.status` |
+| login | `LoginSessions.generationOf` |
 
 ## R14_AtMostOnce
 

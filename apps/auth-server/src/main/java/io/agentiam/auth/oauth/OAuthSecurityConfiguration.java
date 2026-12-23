@@ -1,5 +1,6 @@
 package io.agentiam.auth.oauth;
 
+import io.agentiam.auth.contract.LoginSessions;
 import io.agentiam.auth.contract.TokenGrantExtension;
 import io.agentiam.security.Scopes;
 import jakarta.servlet.DispatcherType;
@@ -47,6 +48,7 @@ import org.springframework.security.oauth2.server.authorization.web.authenticati
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationConverter;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
@@ -118,13 +120,16 @@ class OAuthSecurityConfiguration {
     SecurityFilterChain oauthSecurity(HttpSecurity http, OAuthClients clients, AuthorizationStore store,
             JdbcRegisteredClientRepository repository, PublicClientAuthentication publicClients,
             ConsentDecision consent, AuthorizationCodeGrant codes, RefreshTokenGrant refreshTokens,
-            TokenIssuer issuer, TokenRevocation revocation, Grants checks,
+            TokenIssuer issuer, TokenRevocation revocation, Grants checks, LoginSessions logins,
             List<TokenGrantExtension> extensions) throws Exception {
         var grants = grants(codes, refreshTokens, clientCredentials(store, issuer, checks), extensions);
         var rules = new AuthorizationRequestRules(clients);
         var paths = PathPatternRequestMatcher.withDefaults();
         var browser = new OrRequestMatcher(paths.matcher(AUTHORIZE), paths.matcher(ConsentController.PATH));
+        var pages = new OrRequestMatcher(
+                paths.matcher(HttpMethod.GET, AUTHORIZE), paths.matcher(HttpMethod.GET, ConsentController.PATH));
         return http
+                .addFilterAfter(new StaleLoginFilter(logins, pages), SecurityContextHolderFilter.class)
                 .securityMatcher(AUTHORIZE, ConsentController.PATH, TOKEN, REVOKE, JWKS, METADATA)
                 .oauth2AuthorizationServer(server -> server
                         .clientAuthentication(authentication -> authentication

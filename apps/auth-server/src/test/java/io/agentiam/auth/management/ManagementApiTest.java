@@ -15,15 +15,18 @@ import io.agentiam.api.ErrorCode;
 import io.agentiam.auth.account.MemberBrowser;
 import io.agentiam.auth.contract.DelegationLifecycle;
 import io.agentiam.auth.contract.DelegationLifecycle.Created;
+import io.agentiam.auth.contract.LoginSessions;
 import io.agentiam.auth.delegation.DelegationFixture;
 import io.agentiam.security.Scopes;
 import io.agentiam.security.ServiceClients;
 import io.agentiam.test.Race;
 import io.agentiam.test.TestDatabase;
 import io.agentiam.test.TestTokens;
+import io.agentiam.tla.TlaInvariant;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +38,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -254,6 +258,52 @@ class ManagementApiTest {
 
         assertThat(me.session.isInvalid()).isTrue();
         fixture.assertEnded(grant, "REVOKED", "ACCOUNT_DISABLED");
+    }
+
+    /** 정지 전의 session은 정지가 풀려도 살아나지 않고, 다시 로그인하면 된다. */
+    @Test
+    @TlaInvariant("R13.OldLoginNeverUsed")
+    void sessionFromBeforeDisablingStaysDeadAfterEnabling() throws Exception {
+        var browser = new MemberBrowser(mvc);
+        var email = MemberBrowser.newEmail();
+        browser.signup(email, MemberBrowser.PASSWORD);
+        browser.login(email, MemberBrowser.PASSWORD);
+        assertThat(browser.send(get(CONNECTIONS)).getStatus()).isEqualTo(200);
+        lifecycle.disableAccount(browser.member());
+        lifecycle.enableAccount(browser.member());
+
+        error(browser.send(get(CONNECTIONS)), 401);
+
+        assertThat(browser.session.isInvalid()).isTrue();
+        var again = new MemberBrowser(mvc);
+        again.login(email, MemberBrowser.PASSWORD);
+        assertThat(again.send(get(CONNECTIONS)).getStatus()).isEqualTo(200);
+    }
+
+    /** 비밀번호를 확인하는 사이에 정지했다 푼다. 정지 전에 읽은 계정으로 로그인했다면 그 session은 쓸 수 없다. */
+    @Test
+    @TlaInvariant("R13.OldLoginNeverUsed")
+    void loginRacingWithDisablingIsUsableOnlyIfItCameLater() throws Exception {
+        for (var round = 0; round < 10; round++) {
+            var email = MemberBrowser.newEmail();
+            var browser = new MemberBrowser(mvc);
+            browser.signup(email, MemberBrowser.PASSWORD);
+            var member = jdbc.queryForObject("SELECT member_id FROM accounts WHERE email = ?", UUID.class, email);
+            var delay = round * 10;
+
+            var outcomes = Race.run(List.<Callable<Object>>of(
+                    () -> browser.login(email, MemberBrowser.PASSWORD),
+                    () -> {
+                        Thread.sleep(delay);
+                        return lifecycle.disableAccount(member) && lifecycle.enableAccount(member);
+                    }));
+
+            assertThat(outcomes).allMatch(Race.Outcome::succeeded);
+            var context = (SecurityContextImpl) browser.session.getAttribute("SPRING_SECURITY_CONTEXT");
+            var after = context != null && LoginSessions.generationOf(context.getAuthentication())
+                    .equals(List.of(LoginSessions.generation(1)));
+            assertThat(browser.send(get(CONNECTIONS)).getStatus()).isEqualTo(after ? 200 : 401);
+        }
     }
 
     @Test

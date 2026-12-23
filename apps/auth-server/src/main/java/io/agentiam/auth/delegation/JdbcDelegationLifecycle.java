@@ -95,6 +95,7 @@ class JdbcDelegationLifecycle implements DelegationLifecycle {
     @Override
     @TlaAction("R13.Disable")
     public boolean disableAccount(UUID memberId) {
+        // 로그인 세대도 올려 정지 전의 session을 모두 무효로 만든다.
         // 이 UPDATE가 계정 행을 잠근다. 다음 문장은 그동안 커밋된 위임까지 본다(READ COMMITTED).
         if (!changeAccount(memberId, "ACTIVE", "DISABLED", AuthAudit.Type.ACCOUNT_DISABLED)) {
             return false;
@@ -115,8 +116,10 @@ class JdbcDelegationLifecycle implements DelegationLifecycle {
 
     private boolean changeAccount(UUID memberId, String from, String to, AuthAudit.Type type) {
         var changed = jdbc.sql("""
-                UPDATE accounts SET status = ?, updated_at = clock_timestamp() WHERE member_id = ? AND status = ?
-                """).params(to, memberId, from).update() == 1;
+                UPDATE accounts
+                SET status = ?, updated_at = clock_timestamp(), login_generation = login_generation + ?
+                WHERE member_id = ? AND status = ?
+                """).params(to, to.equals("DISABLED") ? 1 : 0, memberId, from).update() == 1;
         if (changed) {
             audit.record(new AuthAudit.Event(type, memberId, null, null, null, null));
         }

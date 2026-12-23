@@ -9,6 +9,7 @@ import io.agentiam.auth.contract.DelegationLifecycle;
 import io.agentiam.security.Audiences;
 import io.agentiam.security.TokenClaims;
 import io.agentiam.security.TokenKind;
+import io.agentiam.tla.TlaInvariant;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
@@ -52,6 +53,18 @@ class WebAndServiceTokenTest {
         var member = oauth.grants.member();
         var code = oauth.code(member, webRequest());
         lifecycle.disableAccount(member);
+
+        oauth.token(webExchange(code)).assertRejected("invalid_grant");
+    }
+
+    /** 웹 code에는 끝낼 위임이 없다. 정지가 풀린 뒤에도 정지 전의 code는 쓸 수 없다. */
+    @Test
+    @TlaInvariant("R13.OldLoginNeverUsed")
+    void 정지_전에_받은_웹_code는_정지가_풀려도_쓸_수_없다() throws Exception {
+        var member = oauth.grants.member();
+        var code = oauth.code(member, webRequest());
+        lifecycle.disableAccount(member);
+        lifecycle.enableAccount(member);
 
         oauth.token(webExchange(code)).assertRejected("invalid_grant");
     }
