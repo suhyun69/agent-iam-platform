@@ -2,15 +2,20 @@ package io.agentiam.gateway.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.nimbusds.jose.jwk.JWKSet;
 import io.agentiam.gateway.route.GatewayFixture;
 import io.agentiam.security.Audiences;
 import io.agentiam.security.TokenClaims;
+import io.agentiam.test.Race;
 import io.agentiam.test.StubServer.Response;
 import io.agentiam.test.TestTokens;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -93,6 +98,7 @@ class TokenCheckTest extends GatewayFixture {
     @Test
     void requestsFailWhenSigningKeysCannotBeRead() throws Exception {
         KEYS.answer(r -> Response.json(500, "{}"));
+        forgetSharedKeys();
         var unknownKey = new TestTokens().mcp(ID, ID, ID, "member:read", c -> { }).getTokenValue();
 
         var response = send("POST", "/mcp", "Authorization", bearer(unknownKey));
@@ -100,6 +106,50 @@ class TokenCheckTest extends GatewayFixture {
         assertThat(response.statusCode()).isEqualTo(500);
         assertThat(response.body()).contains("\"code\":\"INTERNAL_ERROR\"");
         assertNothingForwarded();
+        forgetSharedKeys(); // 실패도 함께 쓰므로 다음 테스트에 남기지 않는다
+    }
+
+    /** 로그인하지 않은 사람이 kid를 바꿔 가며 보내도 Auth에 그만큼 묻지 않는다. MCP와 웹이 조회를 함께 쓴다. */
+    @Test
+    void unknownKeysShareOneLookup() throws Exception {
+        var calls = IntStream.range(0, 20).mapToObj(i -> {
+            var stranger = new TestTokens();
+            return i % 2 == 0
+                    ? call("POST", "/mcp", stranger.mcp(ID, ID, ID, "member:read", c -> { }).getTokenValue())
+                    : call("GET", "/api/v1/me", stranger.web(ID, "member:read", c -> { }).getTokenValue());
+        }).toList();
+        forgetSharedKeys();
+        var before = KEYS.requests().size();
+        var started = System.nanoTime();
+
+        var results = Race.run(calls);
+
+        // 느린 기계에서 간격을 넘기면 그만큼 더 묻는다.
+        var intervals = (int) (Duration.ofNanos(System.nanoTime() - started).toMillis() / 1000);
+        assertThat(results).allSatisfy(result -> assertThat(result.value()).isEqualTo(401));
+        assertThat(KEYS.requests().size() - before).isBetween(1, 1 + intervals);
+    }
+
+    @Test
+    void newSigningKeyIsAcceptedAfterTheInterval() throws Exception {
+        var next = new TestTokens();
+        var token = next.mcp(ID, ID, ID, "member:read", c -> { }).getTokenValue();
+        assertThat(send("POST", "/mcp", "Authorization", bearer(token)).statusCode()).isEqualTo(401);
+
+        var both = new JWKSet(List.of(TOKENS.key().toPublicJWK(), next.key().toPublicJWK())).toString();
+        KEYS.answer(r -> Response.json(200, both));
+        forgetSharedKeys();
+
+        assertThat(send("POST", "/mcp", "Authorization", bearer(token)).statusCode()).isEqualTo(200);
+    }
+
+    private Callable<Integer> call(String method, String path, String token) {
+        return () -> send(method, path, "Authorization", bearer(token)).statusCode();
+    }
+
+    /** gateway는 받은 공개 키를 1초 동안 함께 쓴다. */
+    private static void forgetSharedKeys() throws InterruptedException {
+        Thread.sleep(1100);
     }
 
     @Test
