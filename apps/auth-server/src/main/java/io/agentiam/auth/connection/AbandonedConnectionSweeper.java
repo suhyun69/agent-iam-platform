@@ -12,7 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** 토큰을 받지 않은 채 code가 만료된 연결을 끝낸다(R20). 대상을 기억하지 않고 매번 DB에서 찾는다. */
+/** 토큰을 받지 않은 채 code가 만료된 연결을 끝내고(R20), 답하지 않은 동의 요청을 지운다. 대상은 매번 DB에서 찾는다. */
 @Component
 class AbandonedConnectionSweeper {
 
@@ -64,5 +64,17 @@ class AbandonedConnectionSweeper {
                     """).param(authorizationId).query(Integer.class).optional().isPresent();
             return stillAbandoned && lifecycle.end(delegationId, EndReason.NEVER_COMPLETED);
         }));
+    }
+
+    /**
+     * 동의 화면에서 한 시간 동안 답하지 않은 요청을 지운다(Q19). 아직 연결도 위임도 없다. 그 순간 동의가 처리되고 있으면
+     * 행 잠금에서 기다렸다가 조건을 다시 보므로, 방금 code를 받은 행은 남는다.
+     */
+    @Scheduled(initialDelay = 1, fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+    void deleteUnanswered() {
+        jdbc.sql("""
+                DELETE FROM oauth2_authorization
+                WHERE authorization_code_value IS NULL AND created_at <= now() - interval '1 hour'
+                """).update();
     }
 }

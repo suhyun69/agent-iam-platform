@@ -123,6 +123,51 @@ class AbandonedConnectionSweeperTest {
         fixture.assertActive(created);
     }
 
+    @Test
+    void onlyOldUnansweredConsentRequestsAreDeleted() {
+        var old = unanswered("2 hours");
+        var recent = unanswered("59 minutes");
+        var connected = fixture.authorizationOf(fixture.consent(member));
+        jdbc.update("UPDATE oauth2_authorization SET created_at = now() - interval '2 hours' WHERE id = ?", connected);
+
+        sweeper.deleteUnanswered();
+
+        assertThat(exists(old)).isFalse();
+        assertThat(exists(recent)).isTrue();
+        assertThat(exists(connected)).isTrue();
+    }
+
+    /** 한 시간을 막 넘긴 순간 회원이 동의한다. 지우는 쪽이 기다렸다가 물러난다. */
+    @Test
+    void anAnswerInProgressWins() throws Exception {
+        var request = unanswered("2 hours");
+        var deleting = new ArrayList<CompletableFuture<Void>>();
+
+        transaction.executeWithoutResult(status -> {
+            jdbc.update("UPDATE oauth2_authorization SET authorization_code_value = id WHERE id = ?", request);
+            deleting.add(CompletableFuture.runAsync(sweeper::deleteUnanswered));
+            fixture.awaitLockWait();
+        });
+
+        deleting.getFirst().get(10, TimeUnit.SECONDS);
+        assertThat(exists(request)).isTrue();
+    }
+
+    private String unanswered(String age) {
+        var id = UUID.randomUUID().toString();
+        jdbc.update("""
+                INSERT INTO oauth2_authorization
+                    (id, registered_client_id, principal_name, authorization_grant_type, state, created_at)
+                VALUES (?, 'test', ?, 'authorization_code', ?, now() - ?::interval)
+                """, id, member.toString(), id, age);
+        return id;
+    }
+
+    private boolean exists(String authorization) {
+        return jdbc.queryForObject("SELECT count(*) FROM oauth2_authorization WHERE id = ?", Integer.class,
+                authorization) == 1;
+    }
+
     private Created abandoned() {
         var created = fixture.consent(member);
         fixture.expireCode(created);
