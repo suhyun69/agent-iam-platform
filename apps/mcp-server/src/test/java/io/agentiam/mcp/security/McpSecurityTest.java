@@ -18,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.security.oauth2.jwt.Jwt;
 
 class McpSecurityTest extends McpServerTest {
 
@@ -71,6 +72,34 @@ class McpSecurityTest extends McpServerTest {
         assertThat(response.body()).isEmpty();
         assertThat(response.headers().allValues("WWW-Authenticate"))
                 .containsExactly("Bearer error=\"invalid_token\", " + CHALLENGE);
+    }
+
+    /** 시계 오차 안이어도 교환할 수 없는 토큰이다. 도구 오류를 주면 client가 갱신하지 않는다. */
+    @ParameterizedTest
+    @ValueSource(strings = {"whoami", "get_my_profile"})
+    void justExpiredTokenIsRefreshedNotExecuted(String tool) {
+        var grant = Grant.of(READ);
+        var token = token(grant, claims -> {
+            claims.put("iat", Instant.now().minusSeconds(300));
+            claims.put("exp", Instant.now().minusSeconds(1));
+        });
+        var response = send("POST", "/mcp", rpc("tools/call", Map.of("name", tool, "arguments", Map.of())),
+                "Authorization", "Bearer " + token.getTokenValue());
+        assertThat(response.statusCode()).isEqualTo(401);
+        assertThat(response.headers().allValues("WWW-Authenticate"))
+                .containsExactly("Bearer error=\"invalid_token\", " + CHALLENGE);
+        assertThat(FakeBackends.exchanges(token)).isEmpty();
+    }
+
+    /** 이 서버의 시계가 Auth보다 늦어도 방금 받은 토큰을 거절하지 않는다. 거절하면 갱신이 겹쳐 연결이 끊길 수 있다. */
+    @Test
+    void newTokenFromAFasterClockIsAccepted() {
+        var token = token(Grant.of(READ), claims -> claims.put("nbf", Instant.now().plusSeconds(3)));
+        assertSuccess(call(token, "get_my_profile", Map.of()));
+    }
+
+    private static Jwt token(Grant grant, Consumer<Map<String, Object>> change) {
+        return FakeBackends.TOKENS.mcp(grant.member(), grant.connection(), grant.delegation(), READ, change);
     }
 
     @Test

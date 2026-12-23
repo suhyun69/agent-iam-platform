@@ -25,7 +25,8 @@ final class ToolErrors {
                     "같은 idempotency_key를 이미 다른 내용에 썼다. 새 변경이면 새 idempotency_key를 쓴다.";
             case POLICY_UNAVAILABLE -> "권한을 확인하지 못했다." + retry;
             case COMMIT_DEADLINE_EXCEEDED -> "제한 시간 안에 처리하지 못했다." + retry;
-            case INTERNAL_ERROR, UNAUTHENTICATED, NOT_FOUND, RATE_LIMITED ->
+            case UNAUTHENTICATED -> "인증 토큰이 만료되어 실행하지 않았다." + retry;
+            case INTERNAL_ERROR, NOT_FOUND, RATE_LIMITED ->
                     (changes ? "요청을 처리하지 못했고 변경되었는지 알 수 없다." : "요청을 처리하지 못했다.") + retry;
         };
     }

@@ -16,6 +16,7 @@
 - 그 밖의 실패는 HTTP 200에 `isError: true`인 도구 결과로 준다. `structuredContent`는 없고, 글은 `코드: 설명` 한 줄이다. 코드는 `ApiError`의 `code`와 같다.
   - scope가 모자라면 `INSUFFICIENT_SCOPE`다. 위임의 scope는 늘릴 수 없으므로 다시 연결하라고 알린다.
   - 위임이 끝났으면 `ACCESS_DENIED`다.
+  - 처리하는 동안 MCP 토큰이 만료되면 `UNAUTHENTICATED`다. 실행하지 않았으므로 다시 부르라고 알린다.
   - Auth나 Member가 답하지 않거나 5xx를 주면 `POLICY_UNAVAILABLE`, `COMMIT_DEADLINE_EXCEEDED`, `INTERNAL_ERROR` 중 하나다. 변경 여부를 모를 수 있으므로 같은 키로 다시 부르라고 알린다.
 - 스키마에 없는 인자(`member_id`, `agent_id` 등)가 있으면 `INVALID_REQUEST`로 거절한다.
 - 뒷단의 응답 본문, 내부 토큰, 내부 주소는 결과에 넣지 않는다.

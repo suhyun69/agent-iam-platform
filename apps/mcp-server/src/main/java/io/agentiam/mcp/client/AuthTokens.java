@@ -4,6 +4,7 @@ import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.RSAKey;
 import io.agentiam.api.ErrorCode;
 import io.agentiam.security.Scopes;
+import io.agentiam.security.TokenKind;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -13,6 +14,8 @@ import java.security.KeyFactory;
 import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.RSAPublicKeySpec;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatusCode;
@@ -58,6 +61,8 @@ import org.springframework.web.client.RestClient;
 class AuthTokens {
 
     private static final String REGISTRATION = "auth-server";
+    /** 두 서버의 시계 오차와, 교환에 필요한 최소 수명 1초. */
+    private static final Duration EXPIRY_MARGIN = TokenKind.CLOCK_SKEW.plusSeconds(1);
 
     private final McpProperties properties;
     private final RestClientTokenExchangeTokenResponseClient exchangeClient;
@@ -108,13 +113,22 @@ class AuthTokens {
             return issued.getTokenValue();
         } catch (OAuth2AuthorizationException e) {
             throw switch (e.getError().getErrorCode()) {
-                case OAuth2ErrorCodes.INVALID_GRANT ->
-                        new BackendException(ErrorCode.ACCESS_DENIED, "토큰 교환: invalid_grant");
+                case OAuth2ErrorCodes.INVALID_GRANT -> new BackendException(
+                        nearExpiry(mcpToken) ? ErrorCode.UNAUTHENTICATED : ErrorCode.ACCESS_DENIED,
+                        "토큰 교환: invalid_grant");
                 case OAuth2ErrorCodes.INVALID_SCOPE ->
                         new BackendException(ErrorCode.INSUFFICIENT_SCOPE, "토큰 교환: invalid_scope");
                 default -> failure("토큰 교환", e);
             };
         }
+    }
+
+    /**
+     * Auth는 만료된 토큰과 끝난 위임에 같은 오류를 준다. 만료에 가까우면 위임이 끝났다고 단정하지 않는다. 위임이 실제로
+     * 끝났어도 이 토큰은 곧 401을 받는다.
+     */
+    private static boolean nearExpiry(Jwt mcpToken) {
+        return !Instant.now().plus(EXPIRY_MARGIN).isBefore(mcpToken.getExpiresAt());
     }
 
     /** {@code svc-mcp} 자신의 토큰. */

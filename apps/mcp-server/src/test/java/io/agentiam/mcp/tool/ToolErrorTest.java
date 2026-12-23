@@ -8,6 +8,7 @@ import io.agentiam.mcp.client.FakeBackends.Grant;
 import io.agentiam.test.Race;
 import io.agentiam.test.StubServer.Response;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
@@ -64,6 +65,19 @@ class ToolErrorTest extends McpServerTest {
         FakeBackends.failExchangeWith(FakeBackends.oauthError(status, error));
         assertError(call(grant.token(), "get_my_profile"), code);
         assertError(call(grant.token(), "update_my_display_name"), code);
+        assertThat(FakeBackends.memberRequests(grant)).isEmpty();
+    }
+
+    /** 처리하는 동안 MCP 토큰이 만료되면 위임이 끝난 것으로 알리지 않는다. 교환 전이므로 변경되지 않았다. */
+    @Test
+    void tokenExpiringDuringTheCallAsksToRetry() {
+        FakeBackends.failExchangeWith(FakeBackends.oauthError(400, "invalid_grant"));
+        var token = FakeBackends.TOKENS.mcp(grant.member(), grant.connection(), grant.delegation(),
+                READ + " " + UPDATE, claims -> claims.put("exp", Instant.now().plusSeconds(4)));
+        assertThat(assertError(call(token, "get_my_profile"), "UNAUTHENTICATED"))
+                .contains("실행하지 않았다", "다시 부른다").doesNotContain("다시 연결");
+        assertThat(assertError(call(token, "update_my_display_name"), "UNAUTHENTICATED"))
+                .contains("실행하지 않았다", "같은 idempotency_key로 다시").doesNotContain("다시 연결", "알 수 없다");
         assertThat(FakeBackends.memberRequests(grant)).isEmpty();
     }
 

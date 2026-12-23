@@ -14,6 +14,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.ai.mcp.customizer.McpServerCustomizer;
 import org.springframework.ai.mcp.server.webmvc.transport.WebMvcStatelessServerTransport;
@@ -32,6 +33,9 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
@@ -134,8 +138,10 @@ class SecurityConfiguration {
                 // 종류는 typ 헤더가 아니라 TokenKind가 claim으로 확인한다.
                 .jwtProcessorCustomizer(processor -> processor.setJWSTypeVerifier((type, context) -> { }))
                 .build();
-        decoder.setJwtValidator(
-                TokenKind.MCP.validator(properties.issuer(), properties.mcpResource(), Clock.systemUTC()));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                TokenKind.MCP.validator(properties.issuer(), properties.mcpResource(), Clock.systemUTC()),
+                // 만료된 토큰은 교환할 수 없다(R06). 도구 오류 대신 401을 주어 client가 갱신하게 한다. nbf의 오차는 그대로 둔다.
+                new JwtClaimValidator<Instant>(JwtClaimNames.EXP, exp -> exp != null && Instant.now().isBefore(exp))));
         return decoder;
     }
 
