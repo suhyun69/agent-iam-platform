@@ -62,7 +62,8 @@ class OAuthEndpointsTest {
         assertThat(metadata.get("token_endpoint").asString()).isEqualTo(OAuthDriver.ISSUER + "/oauth2/token");
         assertThat(metadata.get("code_challenge_methods_supported").toString()).isEqualTo("[\"S256\"]");
         assertThat(metadata.get("grant_types_supported").toString())
-                .isEqualTo("[\"authorization_code\",\"refresh_token\",\"client_credentials\"]");
+                .isEqualTo("[\"authorization_code\",\"refresh_token\",\"client_credentials\","
+                        + "\"urn:ietf:params:oauth:grant-type:token-exchange\"]");
         assertThat(metadata.get("token_endpoint_auth_methods_supported").toString())
                 .isEqualTo("[\"none\",\"client_secret_basic\",\"private_key_jwt\"]");
         assertThat(metadata.get("scopes_supported").toString())

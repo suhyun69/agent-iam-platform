@@ -100,14 +100,15 @@ class WebAndServiceTokenTest {
         oauth.token(form).assertRejected("invalid_client");
     }
 
+    /** 요청한 것보다 넓은 scope를 막지 않는 라이브러리의 기본 구현이 아니라 우리 확장이 처리한다. */
     @Test
-    void 교환을_맡은_확장이_없으면_토큰_교환을_거절한다() throws Exception {
+    void 토큰_교환은_우리_확장이_맡는다() throws Exception {
         var subject = oauth.connect(oauth.grants.member());
 
         oauth.token(Map.of("grant_type", "urn:ietf:params:oauth:grant-type:token-exchange",
                 "subject_token", subject.access(),
                 "subject_token_type", "urn:ietf:params:oauth:token-type:access_token",
-                "resource", Audiences.MEMBER_API, "scope", "member:read"), "svc-mcp", "local-only-svc-mcp")
-                .assertRejected("unsupported_grant_type");
+                "resource", Audiences.MEMBER_API, "scope", "policy:check"), "svc-mcp", "local-only-svc-mcp")
+                .assertRejected("invalid_scope");
     }
 }
