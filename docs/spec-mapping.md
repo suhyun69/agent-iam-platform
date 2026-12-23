@@ -335,13 +335,14 @@
 |---|---|
 | Crash | 구현 없음 (환경) |
 | EndLater | 구현 없음 (잘못된 설계) |
+| Forget | `AbandonedConnectionSweeper.deleteEndedBatch` |
 | Reuse | `RefreshTokenGrant.reuse` |
 | Rotate | `RefreshTokenGrant.rotate` |
 | Steal | 구현 없음 (환경) |
 
 | 규칙 | 테스트 |
 |---|---|
-| ReuseEndsGrant | `RefreshTokenTest.같은_token을_동시에_쓰면_한_번만_발급하고_위임을_끝낸다`, `RefreshTokenTest.옛_token이_다시_오면_거절하고_위임을_끝낸다` |
+| ReuseEndsGrant | `AbandonedConnectionSweeperTest.onlyRecordsOfEndedGrantsAreDeleted`, `RefreshTokenTest.같은_token을_동시에_쓰면_한_번만_발급하고_위임을_끝낸다`, `RefreshTokenTest.기록을_정리한_뒤에도_옛_token은_거절되고_살아_있는_위임을_끝낸다`, `RefreshTokenTest.옛_token이_다시_오면_거절하고_위임을_끝낸다` |
 
 ## R20_AbandonedCleanup
 

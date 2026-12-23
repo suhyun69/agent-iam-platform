@@ -21,6 +21,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @OAuthTest
@@ -37,6 +38,9 @@ class RefreshTokenTest {
 
     @Autowired
     DataSource dataSource;
+
+    @Autowired
+    List<ScheduledTaskHolder> schedules;
 
     @Test
     void 쓸_때마다_바뀌고_같은_위임의_토큰을_준다() throws Exception {
@@ -80,6 +84,39 @@ class RefreshTokenTest {
         assertThat(replies).allMatch(Race.Outcome::succeeded);
         assertThat(replies.stream().map(Race.Outcome::value).filter(Reply::issued)).hasSize(1);
         oauth.grants.assertEnded(oauth.delegationOf(first), "REVOKED", "REFRESH_TOKEN_REUSED");
+    }
+
+    @Test
+    @TlaInvariant("R19.ReuseEndsGrant")
+    void 기록을_정리한_뒤에도_옛_token은_거절되고_살아_있는_위임을_끝낸다() throws Exception {
+        var live = oauth.connect(oauth.grants.member());
+        oauth.token(refresh(live.refresh()));
+        var ended = oauth.connect(oauth.grants.member());
+        var last = oauth.token(refresh(ended.refresh()));
+        oauth.revoke("claude-code", last.refresh());
+        oauth.jdbc.update("""
+                UPDATE oauth2_authorization SET authorization_code_issued_at = now() - interval '10 minutes',
+                    authorization_code_expires_at = now() - interval '5 minutes'
+                WHERE authorization_code_value IS NOT NULL
+                """);
+
+        runScheduled("deleteEnded");
+
+        for (var token : List.of(ended.refresh(), last.refresh())) {
+            oauth.token(refresh(token)).assertRejected("invalid_grant");
+            assertThat(oauth.revoke("claude-code", token).status()).isEqualTo(200);
+        }
+        oauth.grants.assertEnded(oauth.delegationOf(ended), "REVOKED", "CLIENT_REVOKED");
+        oauth.token(refresh(live.refresh())).assertRejected("invalid_grant");
+        oauth.grants.assertEnded(oauth.delegationOf(live), "REVOKED", "REFRESH_TOKEN_REUSED");
+    }
+
+    /** 1분을 기다리는 대신, 등록된 주기 작업을 바로 돌린다. */
+    private void runScheduled(String method) {
+        var tasks = schedules.stream().flatMap(holder -> holder.getScheduledTasks().stream())
+                .filter(task -> task.toString().endsWith("." + method)).toList();
+        assertThat(tasks).hasSize(1);
+        tasks.getFirst().getTask().getRunnable().run();
     }
 
     @Test

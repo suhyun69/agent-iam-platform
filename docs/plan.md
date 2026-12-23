@@ -88,6 +88,7 @@
   - R12: Create, End
   - R13: Consent, Disable, Enable
   - R16: Create, Revoke
+  - R19: Forget (Q22로 나중에 더했다)
   - R20: Consent, Sweep
 - 지킬 규칙: R08, R09, R12, R13, R16, R20
 - 고칠 파일: `auth:delegation`, `auth:connection`, `auth:audit`
@@ -319,6 +320,7 @@
 | R19 | Steal | 구현 없음 (환경) |
 | R19 | Rotate | 2-1 |
 | R19 | Reuse | 2-1 |
+| R19 | Forget | 1-1 |
 | R20 | Crash | 구현 없음 (환경) |
 | R20 | Restart | 구현 없음 (환경) |
 | R20 | Consent | 1-1 |

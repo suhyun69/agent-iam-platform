@@ -6,11 +6,13 @@ import com.zaxxer.hikari.HikariDataSource;
 import io.agentiam.auth.AuthServerApplication;
 import io.agentiam.auth.contract.DelegationLifecycle;
 import io.agentiam.auth.contract.DelegationLifecycle.Created;
+import io.agentiam.auth.contract.EndReason;
 import io.agentiam.auth.delegation.DelegationFixture;
 import io.agentiam.test.DbFaults;
 import io.agentiam.test.Race;
 import io.agentiam.test.TestDatabase;
 import io.agentiam.tla.TlaInvariant;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -151,6 +153,75 @@ class AbandonedConnectionSweeperTest {
 
         deleting.getFirst().get(10, TimeUnit.SECONDS);
         assertThat(exists(request)).isTrue();
+    }
+
+    /** 살아 있는 위임의 기록은 재사용을 알아보는 데 쓰므로 하나도 지우지 않는다. */
+    @Test
+    @TlaInvariant("R19.ReuseEndsGrant")
+    void onlyRecordsOfEndedGrantsAreDeleted() {
+        var active = authorizationWithSpentToken(abandoned());
+        var endedGrant = abandoned();
+        var ended = authorizationWithSpentToken(endedGrant);
+        var codeAliveGrant = fixture.consent(member);
+        var codeAlive = authorizationWithSpentToken(codeAliveGrant);
+        lifecycle.end(endedGrant.delegationId(), EndReason.MEMBER_REVOKED);
+        lifecycle.end(codeAliveGrant.delegationId(), EndReason.MEMBER_REVOKED);
+        // 웹 로그인에는 위임이 없다.
+        var web = fixture.authorization(member);
+        var usedWeb = fixture.authorization(member);
+        jdbc.update("UPDATE oauth2_authorization SET authorization_code_expires_at = now() WHERE id = ?", usedWeb);
+
+        sweeper.deleteEnded();
+
+        assertThat(List.of(exists(active), exists(codeAlive), exists(web))).containsOnly(true);
+        assertThat(List.of(spentTokens(active), spentTokens(codeAlive))).containsOnly(1);
+        assertThat(List.of(exists(ended), exists(usedWeb))).containsOnly(false);
+        assertThat(spentTokens(ended)).isZero();
+        fixture.assertEnded(endedGrant, "REVOKED", "MEMBER_REVOKED");
+    }
+
+    @Test
+    void moreThanOneBatchIsDeletedAtOnce() {
+        jdbc.update("""
+                INSERT INTO oauth2_authorization (id, registered_client_id, principal_name, authorization_grant_type,
+                    authorization_code_value, authorization_code_expires_at)
+                SELECT ? || n, 'test', ?, 'authorization_code', ? || n, now() FROM generate_series(1, ?) n
+                """, member + "-", member.toString(), member + "-", AbandonedConnectionSweeper.BATCH + 1);
+
+        sweeper.deleteEnded();
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM oauth2_authorization WHERE principal_name = ?",
+                Integer.class, member.toString())).isZero();
+    }
+
+    /** 재사용이나 철회 요청이 쓰고 있는 행은 기다리지 않고 다음 차례에 지운다. */
+    @Test
+    void aRecordInUseIsLeftForTheNextRun() {
+        var created = abandoned();
+        var authorization = fixture.authorizationOf(created);
+        lifecycle.end(created.delegationId(), EndReason.MEMBER_REVOKED);
+
+        transaction.executeWithoutResult(status -> {
+            jdbc.queryForList("SELECT id FROM oauth2_authorization WHERE id = ? FOR UPDATE", authorization);
+            CompletableFuture.runAsync(sweeper::deleteEnded).orTimeout(10, TimeUnit.SECONDS).join();
+        });
+        assertThat(exists(authorization)).isTrue();
+
+        sweeper.deleteEnded();
+        assertThat(exists(authorization)).isFalse();
+    }
+
+    private String authorizationWithSpentToken(Created created) {
+        var authorization = fixture.authorizationOf(created);
+        fixture.issueToken(created);
+        jdbc.update("INSERT INTO spent_refresh_tokens (token_hash, oauth_authorization_id) VALUES (sha256(?), ?)",
+                authorization.getBytes(StandardCharsets.UTF_8), authorization);
+        return authorization;
+    }
+
+    private int spentTokens(String authorization) {
+        return jdbc.queryForObject("SELECT count(*) FROM spent_refresh_tokens WHERE oauth_authorization_id = ?",
+                Integer.class, authorization);
     }
 
     private String unanswered(String age) {
