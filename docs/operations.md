@@ -107,4 +107,6 @@ java -Dloader.main=io.agentiam.auth.account.AccountCommand -cp /app/app.jar org.
 | member-api | 프로필 도구가 실패한다 | 다시 켠다. client는 같은 `idempotency_key`로 다시 부른다 |
 | mcp-server | 도구를 부를 수 없다. gateway는 1초 안에 연결하지 못하면 500을 준다 | 다시 켠다 |
 
-상태는 앱마다 `/actuator/health`, 지표는 gateway를 뺀 앱의 `/actuator/metrics`에 있다.
+상태는 앱마다 `/actuator/health`에서 본다.
+
+지표는 아직 HTTP로 볼 수 없다. `/actuator/metrics`는 모든 앱에서 거절된다(auth-server 403, member-api 401, mcp-server와 gateway 404). 설정의 `management.endpoints.web.exposure`에 `metrics`가 있는 앱도 보안 설정이 health만 연다. 지표를 수집하려면 누가 어떻게 읽을지 먼저 정하고 그 경로를 연다.
