@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-**구현 전 단계다.** 문서만 있고 코드, TLA+ 명세, Gradle 빌드, Compose 파일은 아직 없다. `docs/requirements.md`와 `docs/architecture.md`는 사용자가 확정했다(1단계 완료). 다음은 2단계 명세다. `docs/plan.md`는 빈 양식이다. 아래 명령과 구조는 설계서가 정한 목표이며, 해당 파일이 생기면 이 절과 명령을 실제에 맞게 갱신한다.
+**구현 전 단계다.** 문서와 TLA+ 명세만 있고 코드, Gradle 빌드, Compose 파일은 아직 없다. `docs/requirements.md`와 `docs/architecture.md`는 사용자가 확정했다(1단계). `spec/`의 모든 모델은 기대와 일치하며, 사용자가 확인하면 3단계 계획으로 간다. `docs/plan.md`는 빈 양식이다. Gradle과 Compose 명령, 아래 구조는 설계서가 정한 목표이며, 해당 파일이 생기면 이 절과 명령을 실제에 맞게 갱신한다.
 
 원문은 설계서 [docs/agent-iam-architecture-v0.1.md](docs/agent-iam-architecture-v0.1.md)다. DB 테이블(§5), 토큰 claim(§7), HTTP 경로(§8), MCP tool(§9), 인가 절차(§10), 필수 테스트 케이스(§13)는 관련 작업 전에 해당 절을 읽는다. 아래에서 §는 모두 설계서의 절이다.
 
@@ -42,7 +42,17 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - end-to-end 검증은 포트가 겹치므로 통합 작업에서 한 번에 하나만 돌린다.
 - 테스트가 통과하면 자기 브랜치에 커밋한다.
 
-## 명령 (구현 후)
+## 명령
+
+```bash
+spec/tlc.sh                        # 모든 TLA+ 모델 (약 20초, Java 필요)
+spec/tlc.sh R08                    # 요구사항 하나
+spec/tlc.sh -v R08_bad_token_only  # 모델 하나와 반례
+```
+
+모델은 요구사항마다 `safe`(통과), `bad_*`(의도한 규칙에서 반례), `reach`(문제 상황이 실제로 생기는지 확인) 세 종류다. 기대 결과는 `.cfg` 첫머리의 `EXPECT:`에 적는다.
+
+구현 후에 쓸 명령:
 
 ```bash
 ./gradlew clean check                          # 전체 빌드 + 테스트
