@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 현재 상태
 
-**4단계(구현) 중이다.** 1~3단계의 문서와 명세는 사용자가 확정했다. `docs/plan.md`의 0단계(0-1 호환성, 0-2 모듈 뼈대, 0-3 공통 계약)를 구현했다. 공통 계약은 사용자가 2026-12-23에 확정했다. 1단계(1-1 위임 상태, 1-2 인가 결정, 1-3 Member API, 1-4 Gateway)를 병합했다. 2단계(2-1 OAuth 발급, 2-2 토큰 교환, 2-3 계정과 연결 관리, 2-4 MCP 서버)도 병합해 가입부터 도구 호출과 철회까지 이어진다. 다음은 3-1 통합이다. end-to-end 테스트와 Claude Code 연결 확인은 아직 없다.
+**4단계(구현) 중이다.** 1~3단계의 문서와 명세는 사용자가 확정했다. `docs/plan.md`의 0단계(0-1 호환성, 0-2 모듈 뼈대, 0-3 공통 계약)를 구현했다. 공통 계약은 사용자가 2026-12-23에 확정했다. 1단계(1-1 위임 상태, 1-2 인가 결정, 1-3 Member API, 1-4 Gateway)를 병합했다. 2단계(2-1 OAuth 발급, 2-2 토큰 교환, 2-3 계정과 연결 관리, 2-4 MCP 서버)도 병합해 가입부터 도구 호출과 철회까지 이어진다. 3-1 통합에서 이름 대응 테스트, end-to-end 테스트, 운영 문서를 만들었다. 남은 것은 정지 전 session 무효화(R13, Q20. 명세를 먼저 고친다)와 실제 Claude Code 연결 확인이다.
 
 공통 계약은 `contracts/`(HTTP, MCP 도구), `libs/security-contract`의 `TokenKind`(토큰 종류와 claim), `apps/auth-server`의 `io.agentiam.auth.contract`(Auth 안의 작업끼리 부르는 인터페이스), 각 앱의 `db/migration`이다. 테스트에는 `libs/test-support`의 `TestDatabase`, `TestTokens`, `StubServer`, `DbFaults`, `Race`, `MutableClock`을 쓴다.
 
@@ -61,7 +61,8 @@ docker compose -f infra/compose.yaml up --build --wait      # 전체 로컬 스�
 infra/check.sh                                              # 떠 있는 스택의 health와 schema 격리
 docker compose -f infra/compose.yaml up -d --wait postgres  # 앱을 직접 실행할 때 필요한 DB만
 ./gradlew :apps:auth-server:bootRun                         # 앱 하나 실행 (local 프로필)
-./gradlew :e2e:test -Pe2e                                   # 떠 있는 스택을 검사. check에는 들어가지 않는다
+./gradlew :e2e:test -Pe2e                                   # 떠 있는 스택을 검사. 컨테이너를 죽였다 켠다. check에는 들어가지 않는다
+./gradlew :spec-conformance:test -PwriteSpecMapping         # @Tla*를 바꾼 뒤 docs/spec-mapping.md 갱신
 ./gradlew resolveAndLockAll --write-locks                   # 의존성을 바꾼 뒤 lockfile 갱신
 ```
 
