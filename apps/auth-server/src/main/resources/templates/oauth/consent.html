@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>접근 허용</title>
+  <style>
+    body { margin: 0; padding: 2rem 1rem; background: #f4f5f7; color: #1c1e21;
+           font: 16px/1.6 system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+    main { max-width: 30rem; margin: 0 auto; padding: 2rem; background: #fff; border: 1px solid #d9dce1;
+           border-radius: 12px; }
+    h1 { margin: 0 0 1rem; font-size: 1.35rem; line-height: 1.4; }
+    h2 { margin: 1.5rem 0 .5rem; font-size: 1rem; }
+    fieldset { margin: 0; padding: 0; border: 0; }
+    legend { margin: 1.5rem 0 .5rem; padding: 0; font-weight: 700; }
+    label { display: flex; gap: .75rem; align-items: baseline; padding: .6rem 0; }
+    code { color: #5a6069; font-size: .85rem; overflow-wrap: anywhere; }
+    label code { display: block; }
+    dl { margin: 1.5rem 0; padding: 1rem; background: #f4f5f7; border-radius: 8px; }
+    dt { color: #5a6069; font-size: .85rem; }
+    dd { margin: 0 0 .5rem; overflow-wrap: anywhere; }
+    dd:last-child { margin-bottom: 0; }
+    .note { color: #5a6069; font-size: .9rem; }
+    button { width: 100%; min-height: 2.9rem; margin-top: .75rem; border: 1px solid #1f5fd0; border-radius: 8px;
+             background: #1f5fd0; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+    button.deny { border-color: #b8bdc6; background: #fff; color: #1c1e21; }
+    button:focus-visible, input:focus-visible { outline: 3px solid #8ab4ff; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1><span th:text="${clientName}">Claude Code</span>(으)로 등록된 프로그램이 내 계정에 접근하려고 합니다</h1>
+
+  <form method="post" th:action="@{/oauth2/authorize}">
+    <input type="hidden" name="client_id" th:value="${clientId}">
+    <input type="hidden" name="state" th:value="${state}">
+    <fieldset>
+      <legend>허용할 권한</legend>
+      <label th:each="scope : ${scopes}">
+        <input type="checkbox" name="scope" th:value="${scope.name}" checked>
+        <span><span th:text="${scope.description}">내 프로필 보기</span>
+          <code th:text="${scope.name}">member:read</code></span>
+      </label>
+    </fieldset>
+
+    <dl>
+      <dt>등록된 이름</dt>
+      <dd th:text="|${clientName} (${clientId})|">Claude Code (claude-code)</dd>
+      <dt>허용한 뒤 돌아갈 주소</dt>
+      <dd th:text="${redirectUri}">http://localhost:8765/callback</dd>
+      <dt th:if="${delegated}">허용 기간</dt>
+      <dd th:if="${delegated}" th:text="|최대 ${days}일. 그 전에도 언제든지 해제할 수 있습니다|">최대 30일</dd>
+    </dl>
+
+    <p class="note" th:if="${delegated}">위 이름은 이 서비스에 등록된 연결 프로그램의 이름입니다. 그 프로그램을 실제로 쓰는
+      AI 에이전트가 누구인지는 확인하지 않았습니다. 직접 시작한 연결이 아니면 거절하세요.</p>
+    <p class="note" th:unless="${delegated}">이 웹사이트에 로그인하는 데만 쓰며 연결 목록에는 나타나지 않습니다.
+      직접 시작한 로그인이 아니면 거절하세요.</p>
+
+    <button type="submit">선택한 권한 허용</button>
+  </form>
+
+  <form method="post" th:action="@{/oauth2/authorize}">
+    <input type="hidden" name="client_id" th:value="${clientId}">
+    <input type="hidden" name="state" th:value="${state}">
+    <button type="submit" class="deny">거절</button>
+  </form>
+</main>
+</body>
+</html>
